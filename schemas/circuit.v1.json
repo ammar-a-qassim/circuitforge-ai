@@ -1,0 +1,504 @@
+{
+  "$defs": {
+    "Capacitor": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "nodes": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            }
+          ],
+          "title": "Nodes",
+          "type": "array"
+        },
+        "type": {
+          "const": "capacitor",
+          "title": "Type",
+          "type": "string"
+        },
+        "capacitance": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000000000.0,
+          "title": "Capacitance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "nodes",
+        "type",
+        "capacitance"
+      ],
+      "title": "Capacitor",
+      "type": "object"
+    },
+    "CurrentProbe": {
+      "additionalProperties": false,
+      "description": "Branch current through a vsource or inductor (SPICE sign convention:\npositive = flowing into the first node, through the element, out the second).",
+      "properties": {
+        "kind": {
+          "const": "i",
+          "title": "Kind",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Component",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "component"
+      ],
+      "title": "CurrentProbe",
+      "type": "object"
+    },
+    "ISource": {
+      "additionalProperties": false,
+      "description": "nodes = [n_plus, n_minus]; positive current flows from n_plus through the\nsource to n_minus, i.e. it is pushed OUT of n_minus into the circuit.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "nodes": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            }
+          ],
+          "title": "Nodes",
+          "type": "array"
+        },
+        "type": {
+          "const": "isource",
+          "title": "Type",
+          "type": "string"
+        },
+        "dc": {
+          "default": 0.0,
+          "maximum": 1000.0,
+          "minimum": -1000.0,
+          "title": "Dc",
+          "type": "number"
+        },
+        "pulse": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pulse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "nodes",
+        "type"
+      ],
+      "title": "ISource",
+      "type": "object"
+    },
+    "Inductor": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "nodes": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            }
+          ],
+          "title": "Nodes",
+          "type": "array"
+        },
+        "type": {
+          "const": "inductor",
+          "title": "Type",
+          "type": "string"
+        },
+        "inductance": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000000000.0,
+          "title": "Inductance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "nodes",
+        "type",
+        "inductance"
+      ],
+      "title": "Inductor",
+      "type": "object"
+    },
+    "OpAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "op",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "OpAnalysis",
+      "type": "object"
+    },
+    "Pulse": {
+      "additionalProperties": false,
+      "description": "SPICE PULSE(v1 v2 delay rise fall width period). The DC operating point uses v1.",
+      "properties": {
+        "v1": {
+          "maximum": 10000.0,
+          "minimum": -10000.0,
+          "title": "V1",
+          "type": "number"
+        },
+        "v2": {
+          "maximum": 10000.0,
+          "minimum": -10000.0,
+          "title": "V2",
+          "type": "number"
+        },
+        "delay": {
+          "default": 0.0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Delay",
+          "type": "number"
+        },
+        "rise": {
+          "default": 1e-09,
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "title": "Rise",
+          "type": "number"
+        },
+        "fall": {
+          "default": 1e-09,
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "title": "Fall",
+          "type": "number"
+        },
+        "width": {
+          "default": 1000.0,
+          "exclusiveMinimum": 0,
+          "maximum": 1000.0,
+          "title": "Width",
+          "type": "number"
+        },
+        "period": {
+          "default": 2000.0,
+          "exclusiveMinimum": 0,
+          "maximum": 1000.0,
+          "title": "Period",
+          "type": "number"
+        }
+      },
+      "required": [
+        "v1",
+        "v2"
+      ],
+      "title": "Pulse",
+      "type": "object"
+    },
+    "Resistor": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "nodes": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            }
+          ],
+          "title": "Nodes",
+          "type": "array"
+        },
+        "type": {
+          "const": "resistor",
+          "title": "Type",
+          "type": "string"
+        },
+        "resistance": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000000000.0,
+          "title": "Resistance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "nodes",
+        "type",
+        "resistance"
+      ],
+      "title": "Resistor",
+      "type": "object"
+    },
+    "TranAnalysis": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "tran",
+          "title": "Type",
+          "type": "string"
+        },
+        "step": {
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "title": "Step",
+          "type": "number"
+        },
+        "stop": {
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "title": "Stop",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "step",
+        "stop"
+      ],
+      "title": "TranAnalysis",
+      "type": "object"
+    },
+    "VSource": {
+      "additionalProperties": false,
+      "description": "nodes = [positive, negative].",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "nodes": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^[A-Za-z0-9_]{1,32}$",
+              "type": "string"
+            }
+          ],
+          "title": "Nodes",
+          "type": "array"
+        },
+        "type": {
+          "const": "vsource",
+          "title": "Type",
+          "type": "string"
+        },
+        "dc": {
+          "default": 0.0,
+          "maximum": 10000.0,
+          "minimum": -10000.0,
+          "title": "Dc",
+          "type": "number"
+        },
+        "pulse": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pulse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "nodes",
+        "type"
+      ],
+      "title": "VSource",
+      "type": "object"
+    },
+    "VoltageProbe": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "v",
+          "title": "Kind",
+          "type": "string"
+        },
+        "node": {
+          "pattern": "^[A-Za-z0-9_]{1,32}$",
+          "title": "Node",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "node"
+      ],
+      "title": "VoltageProbe",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "name": {
+      "default": "untitled",
+      "maxLength": 100,
+      "pattern": "^[^\\r\\n]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "components": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "capacitor": "#/$defs/Capacitor",
+            "inductor": "#/$defs/Inductor",
+            "isource": "#/$defs/ISource",
+            "resistor": "#/$defs/Resistor",
+            "vsource": "#/$defs/VSource"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Resistor"
+          },
+          {
+            "$ref": "#/$defs/Capacitor"
+          },
+          {
+            "$ref": "#/$defs/Inductor"
+          },
+          {
+            "$ref": "#/$defs/VSource"
+          },
+          {
+            "$ref": "#/$defs/ISource"
+          }
+        ]
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Components",
+      "type": "array"
+    },
+    "analysis": {
+      "discriminator": {
+        "mapping": {
+          "op": "#/$defs/OpAnalysis",
+          "tran": "#/$defs/TranAnalysis"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/OpAnalysis"
+        },
+        {
+          "$ref": "#/$defs/TranAnalysis"
+        }
+      ],
+      "title": "Analysis"
+    },
+    "probes": {
+      "anyOf": [
+        {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "i": "#/$defs/CurrentProbe",
+                "v": "#/$defs/VoltageProbe"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/VoltageProbe"
+              },
+              {
+                "$ref": "#/$defs/CurrentProbe"
+              }
+            ]
+          },
+          "maxItems": 100,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Probes"
+    }
+  },
+  "required": [
+    "components",
+    "analysis"
+  ],
+  "title": "Circuit",
+  "type": "object"
+}

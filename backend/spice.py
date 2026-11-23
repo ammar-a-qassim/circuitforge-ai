@@ -31,6 +31,7 @@ class SpiceResult:
     stdout: str
     data: list[tuple[float, float]] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)
+    output_text: str = ""
 
 
 def ngspice_available() -> bool:
@@ -58,14 +59,18 @@ def run_netlist(netlist: str, output_file: str | None = None) -> SpiceResult:
         if proc.returncode != 0:
             raise SpiceError(f"ngspice failed ({proc.returncode}): {proc.stderr or proc.stdout}")
         data: list[tuple[float, float]] = []
+        output_text = ""
         if output_file:
             path = wd / output_file
             if not path.exists():
                 raise SpiceError(f"ngspice produced no {output_file}: {proc.stdout}")
-            for line in path.read_text().splitlines():
+            output_text = path.read_text()
+            for line in output_text.splitlines():
                 cols = line.split()
-                if len(cols) >= 2:
+                try:
                     data.append((float(cols[0]), float(cols[1])))
+                except (ValueError, IndexError):
+                    continue  # header line
     warnings = [l.strip() for l in (proc.stdout + proc.stderr).splitlines()
                 if re.search(r"warning|timestep too small|singular", l, re.I)]
     metadata = {
@@ -78,7 +83,8 @@ def run_netlist(netlist: str, output_file: str | None = None) -> SpiceResult:
         "run_at": datetime.now(timezone.utc).isoformat(),
         "warnings": warnings,
     }
-    return SpiceResult(netlist=netlist, stdout=proc.stdout, data=data, metadata=metadata)
+    return SpiceResult(netlist=netlist, stdout=proc.stdout, data=data, metadata=metadata,
+                       output_text=output_text)
 
 
 def simulate_divider(vin: float, r1: float, r2: float) -> tuple[float, SpiceResult]:
@@ -137,3 +143,32 @@ def interpolate(data: list[tuple[float, float]], t: float) -> float:
         if t0 <= t <= t1:
             return v0 if t1 == t0 else v0 + (v1 - v0) * (t - t0) / (t1 - t0)
     raise ValueError(f"t={t} outside simulated range")
+
+
+def simulate_circuit(circuit) -> dict:
+    """Run a validated backend.netlist.Circuit. ERC must already be clean.
+
+    Returns {"analysis", "values"|"traces", "metadata"}: for op, values maps each
+    probe label (e.g. "v(out)", "i(V1)") to a float; for tran, traces maps
+    "time" and each probe label to a list of floats.
+    """
+    from backend.netlist import probe_label, to_spice
+
+    netlist = to_spice(circuit, output_file="out.txt")
+    res = run_netlist(netlist, output_file="out.txt")
+    rows = []
+    for line in res.output_text.splitlines()[1:]:  # first line is the vector-name header
+        if line.strip():
+            rows.append([float(x) for x in line.split()])
+    labels = [probe_label(p) for p in circuit.resolved_probes()]
+    if not rows or len(rows[0]) != len(labels) + 1:
+        raise SpiceError(f"unexpected ngspice output shape: {res.output_text[:500]}")
+    res.metadata.update(analysis=circuit.analysis.type, circuit=circuit.name,
+                        schema_version=circuit.schema_version, points=len(rows))
+    if circuit.analysis.type == "op":
+        # with wr_singlescale, column 0 is a dummy scale for op
+        return {"analysis": "op", "values": dict(zip(labels, rows[0][1:])), "metadata": res.metadata}
+    cols = list(zip(*rows))
+    traces = {"time": list(cols[0])}
+    traces.update({lab: list(col) for lab, col in zip(labels, cols[1:])})
+    return {"analysis": "tran", "traces": traces, "metadata": res.metadata}
