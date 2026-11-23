@@ -1,0 +1,84 @@
+{
+  "rc": {
+    "schema_version": "1.0",
+    "name": "RC low-pass step",
+    "components": [
+      {
+        "type": "vsource",
+        "id": "V1",
+        "nodes": [
+          "in",
+          "0"
+        ],
+        "pulse": {
+          "v1": 0,
+          "v2": 5,
+          "delay": 0,
+          "rise": 1e-9,
+          "fall": 1e-9,
+          "width": 1,
+          "period": 2
+        }
+      },
+      {
+        "type": "resistor",
+        "id": "R1",
+        "nodes": [
+          "in",
+          "out"
+        ],
+        "resistance": 1000
+      },
+      {
+        "type": "capacitor",
+        "id": "C1",
+        "nodes": [
+          "out",
+          "0"
+        ],
+        "capacitance": 0.000001
+      }
+    ],
+    "analysis": {
+      "type": "tran",
+      "step": 0.00001,
+      "stop": 0.005
+    }
+  },
+  "divider": {
+    "schema_version": "1.0",
+    "name": "Voltage divider",
+    "components": [
+      {
+        "type": "vsource",
+        "id": "V1",
+        "nodes": [
+          "n1",
+          "0"
+        ],
+        "dc": 12
+      },
+      {
+        "type": "resistor",
+        "id": "R1",
+        "nodes": [
+          "n1",
+          "out"
+        ],
+        "resistance": 10000
+      },
+      {
+        "type": "resistor",
+        "id": "R2",
+        "nodes": [
+          "out",
+          "0"
+        ],
+        "resistance": 4700
+      }
+    ],
+    "analysis": {
+      "type": "op"
+    }
+  }
+}

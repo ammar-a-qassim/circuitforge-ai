@@ -1,0 +1,60 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #1f2937; background: #f3f4f6; }
+button, select, input { font: inherit; }
+button { padding: 4px 10px; border: 1px solid #d1d5db; background: #fff; border-radius: 4px; cursor: pointer; }
+button:hover:not(:disabled) { background: #f9fafb; border-color: #9ca3af; }
+button:disabled { opacity: .45; cursor: default; }
+button.active { background: #dbeafe; border-color: #2563eb; }
+button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.muted { color: #6b7280; } .small { font-size: 11px; margin-top: 6px; }
+
+.app { display: flex; flex-direction: column; height: 100vh; }
+header { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+header strong { font-size: 15px; } .spacer { flex: 1; }
+.body { flex: 1; display: flex; min-height: 0; }
+
+.toolbar { width: 112px; padding: 8px; display: flex; flex-direction: column; gap: 4px; background: #fff; border-right: 1px solid #e5e7eb; overflow-y: auto; }
+.toolbar button { display: flex; flex-direction: column; align-items: center; padding: 3px; font-size: 11px; }
+.toolbar hr { width: 100%; border: 0; border-top: 1px solid #e5e7eb; }
+.toolbar svg .sym { stroke: #374151; }
+
+.canvas-wrap { flex: 1; overflow: auto; background: #fafafa; }
+.canvas { display: block; background: #fff; outline: none; }
+.canvas.tool-wire, .canvas.tool-place { cursor: crosshair; }
+.grid-dot { fill: #d1d5db; }
+.sym { fill: none; stroke: #111827; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sym .thick { stroke-width: 3; } .sym .filled { fill: #111827; }
+.part { cursor: move; } .part-hit { fill: transparent; stroke: none; }
+.part.selected .sym { stroke: #2563eb; } .part.selected .sym .filled { fill: #2563eb; }
+.part-id { font-size: 12px; font-weight: 600; fill: #111827; user-select: none; }
+.part-value { font-size: 11px; fill: #4b5563; user-select: none; }
+.net-label { font-size: 12px; font-weight: 600; fill: #b45309; user-select: none; }
+.pin { fill: #fff; stroke: #dc2626; stroke-width: 1.5; }
+.wire { stroke: #065f46; stroke-width: 2; stroke-linecap: round; }
+.wire.selected { stroke: #2563eb; stroke-width: 3; }
+.wire.preview { stroke: #2563eb; stroke-dasharray: 5 4; pointer-events: none; }
+.wire.net-hi { stroke: #f59e0b; stroke-width: 4; }
+.wire-hit { stroke: transparent; stroke-width: 12; cursor: pointer; }
+.junction { fill: #065f46; pointer-events: none; }
+.cursor { fill: #2563eb; pointer-events: none; }
+
+.side { width: 600px; overflow-y: auto; background: #fff; border-left: 1px solid #e5e7eb; }
+.inspector, .panel { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
+h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; }
+.row { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; margin-bottom: 6px; }
+.row input, .row select { width: 100%; padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 4px; }
+.eng { display: flex; align-items: center; gap: 4px; } .eng .unit { width: 14px; color: #6b7280; }
+input.bad { border-color: #dc2626 !important; background: #fef2f2; }
+.field-error { grid-column: 2; color: #dc2626; font-size: 11px; }
+.hint { color: #6b7280; font-size: 11px; margin: 6px 0 0; }
+.nets { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow-y: auto; }
+.nets li { padding: 2px 4px; border-radius: 3px; cursor: default; } .nets li.hi { background: #fef3c7; }
+.buttons { display: flex; gap: 6px; margin-bottom: 8px; }
+.issue { padding: 4px 8px; margin: 4px 0; border-radius: 4px; font-size: 12px; }
+.issue.error { background: #fef2f2; color: #991b1b; } .issue.warning { background: #fffbeb; color: #92400e; }
+.notice { padding: 4px 8px; background: #ecfdf5; color: #065f46; border-radius: 4px; margin: 4px 0; cursor: pointer; }
+.values { border-collapse: collapse; } .values td { padding: 2px 12px 2px 0; font-family: ui-monospace, monospace; }
+.plot svg { background: #fff; border: 1px solid #e5e7eb; }
+.plot text { font-size: 10px; fill: #6b7280; } .plot .gridline { stroke: #f3f4f6; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-family: ui-monospace, monospace; }
+pre { background: #f9fafb; padding: 8px; font-size: 11px; overflow-x: auto; }

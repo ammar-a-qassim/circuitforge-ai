@@ -35,3 +35,29 @@ Example `circuit.json`:
 ```
 The job queue (`backend/jobs.py`) is an in-memory prototype (2 workers, 50 pending max → HTTP 429);
 results are lost on restart. Golden tests: `tests/test_golden.py` (10 circuits vs closed-form solutions).
+
+## Schematic editor (roadmap weeks 5–6) — `frontend/`
+React + TypeScript + Vite. Requires Node.js 20.19+ / 22.12+ (`sudo apt install -y nodejs npm`).
+```bash
+# terminal 1 (backend)
+source .venv/bin/activate && uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+# terminal 2 (editor)
+cd frontend && npm install && npm run dev     # http://127.0.0.1:5173 (proxies /api -> :8000)
+npm test                                      # connectivity / netlist / save-load unit tests
+UPDATE_FIXTURES=1 npm test                    # after intentional format changes: refresh tests/fixtures/editor_circuits.json
+```
+Tools: Select (S), Wire (W), parts 1–7 (R, C, L, V, I, ground, net label). R rotates, Del deletes,
+Ctrl+Z / Ctrl+Y undo/redo, Ctrl+S saves. Wires draw as L-shapes; a click on a pin or wire ends the wire,
+right-click / Esc cancels. Values accept engineering notation (`4.7k`, `1u`, `10meg`; `M` = mega, `m` = milli).
+
+Connectivity: wire endpoints and pins at the same grid point connect; a point landing on a wire's interior
+forms a T-junction (dot shown); crossing wires do NOT connect. Net labels with the same name are one net;
+all grounds are node `0`. Unlabelled nets are named `n1, n2, …`.
+
+Save/load: autosaves to browser localStorage; Save downloads `<name>.cfschematic.json`
+(format `circuitforge.schematic`, version 1), Open validates and loads it. The schematic file stores view
+geometry; the Circuit JSON v1 sent to the backend is derived from it.
+Known limit: moving a part does not drag attached wires (no rubber-banding yet).
+Contract: `frontend/src/contract.test.ts` writes the editor's example circuits to
+`tests/fixtures/editor_circuits.json`; `tests/test_editor_contract.py` checks the backend accepts and
+simulates them, so frontend/backend format drift fails a test on one side.

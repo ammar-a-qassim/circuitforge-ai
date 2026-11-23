@@ -5,6 +5,7 @@ import pytest
 from backend import spice
 from backend.netlist import Circuit, erc
 
+# Tolerance rel=1e-7: ngspice ASCII output carries 9 significant digits.
 pytestmark = pytest.mark.skipif(not spice.ngspice_available(), reason="ngspice not installed")
 
 
@@ -34,39 +35,39 @@ def max_err(traces, key, f):
 
 def test_01_divider():
     v = run([V("V1", "in", "0", 5), R("R1", "in", "out", 1e3), R("R2", "out", "0", 1e3)])["values"]
-    assert v["v(out)"] == pytest.approx(2.5, rel=1e-9)
+    assert v["v(out)"] == pytest.approx(2.5, rel=1e-7)
 
 
 def test_02_series_ladder():
     v = run([V("V1", "in", "0", 9), R("R1", "in", "a", 1e3), R("R2", "a", "b", 2e3),
              R("R3", "b", "0", 3e3)])["values"]
-    assert v["v(a)"] == pytest.approx(9 * 5 / 6, rel=1e-9)
-    assert v["v(b)"] == pytest.approx(9 * 3 / 6, rel=1e-9)
+    assert v["v(a)"] == pytest.approx(9 * 5 / 6, rel=1e-7)
+    assert v["v(b)"] == pytest.approx(9 * 3 / 6, rel=1e-7)
 
 
 def test_03_parallel_and_source_current():
     v = run([V("V1", "in", "0", 10), R("R1", "in", "out", 1e3),
              R("R2", "out", "0", 2e3), R("R3", "out", "0", 2e3)])["values"]
-    assert v["v(out)"] == pytest.approx(5.0, rel=1e-9)
-    assert v["i(V1)"] == pytest.approx(-5e-3, rel=1e-9)  # SPICE: delivering source -> negative
+    assert v["v(out)"] == pytest.approx(5.0, rel=1e-7)
+    assert v["i(V1)"] == pytest.approx(-5e-3, rel=1e-7)  # SPICE: delivering source -> negative
 
 
 def test_04_current_source_ohms_law():
     v = run([I("I1", "0", "out", 1e-3), R("R1", "out", "0", 2.2e3)])["values"]
-    assert v["v(out)"] == pytest.approx(2.2, rel=1e-9)
+    assert v["v(out)"] == pytest.approx(2.2, rel=1e-7)
 
 
 def test_05_wheatstone_bridge():
     v = run([V("V1", "in", "0", 10), R("R1", "in", "a", 1e3), R("R2", "a", "0", 1e3),
              R("R3", "in", "b", 1e3), R("R4", "b", "0", 3e3)])["values"]
-    assert v["v(a)"] == pytest.approx(5.0, rel=1e-9)
-    assert v["v(b)"] - v["v(a)"] == pytest.approx(2.5, rel=1e-9)
+    assert v["v(a)"] == pytest.approx(5.0, rel=1e-7)
+    assert v["v(b)"] - v["v(a)"] == pytest.approx(2.5, rel=1e-7)
 
 
 def test_06_superposition():
     v = run([V("V1", "s1", "0", 10), V("V2", "s2", "0", 5), R("R1", "s1", "out", 1e3),
              R("R2", "s2", "out", 1e3), R("R3", "out", "0", 1e3)])["values"]
-    assert v["v(out)"] == pytest.approx((10 + 5) / 3, rel=1e-9)
+    assert v["v(out)"] == pytest.approx((10 + 5) / 3, rel=1e-7)
 
 
 # ---- transient ---------------------------------------------------------
