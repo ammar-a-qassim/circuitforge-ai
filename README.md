@@ -39,10 +39,8 @@ results are lost on restart. Golden tests: `tests/test_golden.py` (10 circuits v
 ## Schematic editor (roadmap weeks 5–6) — `frontend/`
 React + TypeScript + Vite. Requires Node.js 20.19+ / 22.12+ (`sudo apt install -y nodejs npm`).
 ```bash
-# terminal 1 (backend)
-source .venv/bin/activate && uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-# terminal 2 (editor)
-cd frontend && npm install && npm run dev     # http://127.0.0.1:5173 (proxies /api -> :8000)
+bash scripts/dev.sh                           # backend :8000 + editor http://127.0.0.1:5173 ; Ctrl+C stops both
+cd frontend
 npm test                                      # connectivity / netlist / save-load unit tests
 UPDATE_FIXTURES=1 npm test                    # after intentional format changes: refresh tests/fixtures/editor_circuits.json
 ```
@@ -61,3 +59,31 @@ Known limit: moving a part does not drag attached wires (no rubber-banding yet).
 Contract: `frontend/src/contract.test.ts` writes the editor's example circuits to
 `tests/fixtures/editor_circuits.json`; `tests/test_editor_contract.py` checks the backend accepts and
 simulates them, so frontend/backend format drift fails a test on one side.
+
+## Projects, live ERC, oscilloscope (roadmap weeks 7–8)
+**Project versions** — `backend/projects.py`, SQLite at `data/circuitforge.db` (override with `CF_DB`).
+Versions are immutable (SQLite triggers reject UPDATE/DELETE) and content-addressed: each stores the
+schematic, its sha256, and the sha256 of the SPICE netlist generated from it. Saving sends `parent` = the
+latest version you loaded; if someone saved since, the API answers **409** with `latest_version` and the
+editor offers "Load vN" or "Save mine on top". Saving identical content creates no new version.
+Loading an old version and saving records a *new* version (history is never rewritten).
+```
+POST /projects {name}            GET /projects            GET /projects/{id}
+POST /projects/{id}/versions {parent, message, schematic, circuit?}
+GET  /projects/{id}/versions     GET /projects/{id}/versions/{n}
+```
+**ERC** runs live in the editor (400 ms after each edit): parts and wires on failing nets turn red; hover
+an issue to highlight its net. New transient warnings: `source_inactive`, `undersampled_source`.
+
+**Oscilloscope** (`frontend/src/Scope.tsx`, `measure.ts`): 4 channels with 1-2-5 V/div and offset,
+time/div and position, cursors A (click) / B (shift- or right-click) with Δt, 1/Δt and per-channel values.
+Measurements over the visible window: min, max, p-p, time-weighted mean and RMS (SPICE steps are
+non-uniform), frequency (mid-level crossings, 10 % hysteresis), 10–90 % rise time, overshoot.
+Scope setup is saved inside the schematic, so project versions keep instrument settings.
+
+**Exit gate — 3 test circuits** (Examples menu; `tests/test_editor_contract.py` checks them vs theory):
+RC step (rise = τ·ln 9), RLC ringing (f_d = 5030.5 Hz, first peak 1 + e^(−απ/ω_d)),
+PWM 1 kHz / 25 % into RC (mean 1.25 V, ripple ≈ 94 mV).
+
+**Browser end-to-end test**: `bash scripts/e2e.sh` (needs Google Chrome; uses ports 8001/5174 and a
+throwaway database, so it never touches your dev servers or data).

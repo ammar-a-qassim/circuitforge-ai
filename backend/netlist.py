@@ -241,6 +241,21 @@ def erc(circuit: Circuit) -> list[Issue]:
                                     message=f"{c.id} closes a loop of only voltage sources/inductors"))
             else:
                 parent[ra] = rb
+
+    # Transient settings that make the result misleading (simulation still runs).
+    an = circuit.analysis
+    if an.type == "tran":
+        for c in circuit.components:
+            p = getattr(c, "pulse", None)
+            if p is None:
+                continue
+            if p.delay >= an.stop:
+                issues.append(Issue(severity="warning", code="source_inactive", refs=[c.id],
+                                    message=f"{c.id} pulse starts at {p.delay:g}s, after the {an.stop:g}s stop time"))
+            elif p.period < an.stop and (p.width < 5 * an.step or p.period < 20 * an.step):
+                issues.append(Issue(severity="warning", code="undersampled_source", refs=[c.id],
+                                    message=f"{c.id} pulse (width {p.width:g}s, period {p.period:g}s) is too fast "
+                                            f"for step {an.step:g}s; use step <= {min(p.width / 5, p.period / 20):g}s"))
     return issues
 
 

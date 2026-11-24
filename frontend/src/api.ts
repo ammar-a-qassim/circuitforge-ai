@@ -58,3 +58,33 @@ export async function simulate(c: CircuitV1, signal?: AbortSignal): Promise<{ jo
   }
   throw new Error("simulation timed out");
 }
+
+// ---------------------------------------------------------------- projects
+
+export interface Project { id: string; name: string; created_at: string; latest_version: number | null }
+export interface VersionSummary {
+  project_id: string; number: number; parent: number | null; message: string; created_at: string;
+  content_sha256: string; netlist_sha256: string | null; unchanged?: boolean; warning?: string;
+}
+export interface Version extends VersionSummary { schematic: unknown; circuit: unknown }
+
+/** Thrown when saving on top of a version that is no longer the latest. */
+export class VersionConflict extends Error {
+  constructor(public latest: number | null) { super(`project has a newer version (v${latest})`); }
+}
+
+export const listProjects = () => call<Project[]>("/projects");
+export const createProject = (name: string) =>
+  call<Project>("/projects", { method: "POST", body: JSON.stringify({ name }) });
+export const listVersions = (pid: string) => call<VersionSummary[]>(`/projects/${pid}/versions`);
+export const getVersion = (pid: string, n: number) => call<Version>(`/projects/${pid}/versions/${n}`);
+
+export async function saveVersion(pid: string, body: { parent: number | null; message: string; schematic: unknown; circuit: unknown }) {
+  const r = await fetch(`${BASE}/projects/${pid}/versions`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+    .catch(() => { throw new Error("backend unreachable — is uvicorn running on 127.0.0.1:8000?"); });
+  const data = await r.json().catch(() => null);
+  if (r.status === 409) throw new VersionConflict(data?.detail?.latest_version ?? null);
+  if (!r.ok) throw new Error(typeof data?.detail === "string" ? data.detail : `HTTP ${r.status}`);
+  return data as VersionSummary;
+}

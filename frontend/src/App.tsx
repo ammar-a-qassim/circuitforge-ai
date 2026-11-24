@@ -2,23 +2,30 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
 import { DocInspector, PartInspector } from "./Inspector";
 import {
-  Kind, Part, Pt, Rot, SchematicDoc, emptyDoc, exampleDivider, exampleRC, extractConnectivity,
+  EXAMPLES, Kind, Part, Pt, Rot, SchematicDoc, ScopeSettings, emptyDoc, extractConnectivity,
   formatEng, newPart, nextWireId, parseDoc, serializeDoc, toCircuit,
 } from "./model";
-import { Plot } from "./Plot";
+import { ProjectLink, ProjectPanel } from "./ProjectPanel";
 import { Schematic, Selection, Symbol, Tool } from "./Schematic";
+import { Scope } from "./Scope";
 
 const STORAGE_KEY = "circuitforge.schematic.v1";
+const PROJECT_KEY = "circuitforge.project.v1";
 const HISTORY_LIMIT = 200;
 
 type History = { past: SchematicDoc[]; present: SchematicDoc; future: SchematicDoc[] };
+type ProjectState = { link: ProjectLink; saved: string } | null;
 
 function loadInitial(): SchematicDoc {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) return parseDoc(saved);
   } catch { /* corrupt autosave: start fresh */ }
-  return exampleRC();
+  return EXAMPLES.rc.make();
+}
+
+function loadProject(): ProjectState {
+  try { return JSON.parse(localStorage.getItem(PROJECT_KEY) ?? "null"); } catch { return null; }
 }
 
 const PALETTE: { kind: Kind; label: string; key: string }[] = [
@@ -37,23 +44,55 @@ type SimState =
   | { state: "error"; message: string; issues?: api.ErcIssue[] }
   | { state: "done"; job: api.SimJob; traces?: Record<string, number[]>; warnings: string[] };
 
+type Erc = { state: "pending" } | { state: "offline"; message: string } | { state: "ok"; issues: api.ErcIssue[]; netlist: string | null };
+
 export default function App() {
   const [hist, setHist] = useState<History>(() => ({ past: [], present: loadInitial(), future: [] }));
   const doc = hist.present;
   const [tool, setTool] = useState<Tool>({ mode: "select" });
   const [selection, setSelection] = useState<Selection>(null);
   const [sim, setSim] = useState<SimState>({ state: "idle" });
-  const [netlist, setNetlist] = useState<string | null>(null);
+  const [erc, setErc] = useState<Erc>({ state: "pending" });
+  const [showNetlist, setShowNetlist] = useState(false);
   const [highlightNet, setHighlightNet] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [project, setProject] = useState<ProjectState>(loadProject);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const conn = useMemo(() => extractConnectivity(doc), [doc]);
+  const built = useMemo(() => toCircuit(doc), [doc]);
+  const circuitJson = useMemo(() => JSON.stringify(built.circuit), [built]);
+  const docJson = useMemo(() => serializeDoc(doc), [doc]);
+  const dirty = project !== null && project.saved !== docJson;
 
-  // autosave
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, serializeDoc(doc)); }, [doc]);
+  useEffect(() => { localStorage.setItem(STORAGE_KEY, docJson); }, [docJson]);
+  useEffect(() => { localStorage.setItem(PROJECT_KEY, JSON.stringify(project)); }, [project]);
 
-  /** record=true pushes an undo step; false replaces present (live drag updates). */
+  // live ERC: re-check 400 ms after the last edit that changes the circuit
+  useEffect(() => {
+    if (built.issues.length) { setErc({ state: "ok", issues: [], netlist: null }); return; }
+    setErc((e) => (e.state === "ok" ? e : { state: "pending" }));
+    const ctl = { cancelled: false };
+    const timer = setTimeout(async () => {
+      try {
+        const r = await api.validate(built.circuit);
+        if (!ctl.cancelled) setErc({ state: "ok", issues: r.issues, netlist: r.spice_netlist });
+      } catch (e) {
+        if (!ctl.cancelled) setErc({ state: "offline", message: (e as Error).message });
+      }
+    }, 400);
+    return () => { ctl.cancelled = true; clearTimeout(timer); };
+  }, [circuitJson]);
+
+  const ercIssues = erc.state === "ok" ? erc.issues : [];
+  const ercErrors = ercIssues.filter((i) => i.severity === "error");
+  const partIds = useMemo(() => new Set(doc.parts.map((p) => p.id.toLowerCase())), [doc]);
+  const errorParts = useMemo(() => new Set(ercErrors.flatMap((i) => i.refs.map((r) => r.toLowerCase()))
+    .filter((r) => partIds.has(r))), [ercErrors, partIds]);
+  const errorNets = useMemo(() => new Set(ercErrors.flatMap((i) => i.refs).filter((r) => conn.netPoints.has(r))),
+    [ercErrors, conn]);
+
+  /** record=true pushes an undo step; false replaces present (live drag, instrument settings). */
   const update = useCallback((fn: (d: SchematicDoc) => SchematicDoc, record = true) => {
     setHist((h) => {
       const next = fn(h.present);
@@ -69,9 +108,11 @@ export default function App() {
   const redo = () => setHist((h) => h.future.length
     ? { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1) } : h);
 
-  const replaceDoc = (d: SchematicDoc) => {
+  /** Replace the whole document (new / example / file / project version). */
+  const replaceDoc = (d: SchematicDoc, nextProject: ProjectState) => {
     update(() => d);
-    setSelection(null); setSim({ state: "idle" }); setNetlist(null); setTool({ mode: "select" });
+    setProject(nextProject);
+    setSelection(null); setSim({ state: "idle" }); setTool({ mode: "select" });
   };
 
   const selectedPart = selection?.type === "part" ? doc.parts.find((p) => p.id === selection.id) : undefined;
@@ -135,9 +176,15 @@ export default function App() {
     setSelection({ type: "part", id: newId });
   };
 
+  const onScopeSettings = (scope: ScopeSettings) =>
+    update((d) => ({ ...d, instruments: { ...d.instruments, scope } }), false);
+
+  const confirmDiscard = (what: string) =>
+    !dirty || confirm(`Project "${project!.link.name}" has unsaved changes. ${what} anyway?`);
+
   // ---- file I/O
   const download = () => {
-    const blob = new Blob([serializeDoc(doc)], { type: "application/json" });
+    const blob = new Blob([docJson], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${doc.name.replace(/[^A-Za-z0-9_-]+/g, "_") || "circuit"}.cfschematic.json`;
@@ -148,30 +195,16 @@ export default function App() {
   const open = async (f: File) => {
     try {
       if (f.size > 5_000_000) throw new Error("file larger than 5 MB");
-      replaceDoc(parseDoc(await f.text()));
-      setNotice(`opened ${f.name}`);
+      const d = parseDoc(await f.text());
+      if (!confirmDiscard("Open a file")) return;
+      replaceDoc(d, null);
+      setNotice(`opened ${f.name} (not linked to a project)`);
     } catch (e) {
       setNotice(`could not open ${f.name}: ${(e as Error).message}`);
     }
   };
 
-  // ---- backend
-  const built = useMemo(() => toCircuit(doc), [doc]);
-
-  const runValidate = async () => {
-    if (built.issues.length) { setSim({ state: "error", message: built.issues.join("; ") }); return; }
-    try {
-      const r = await api.validate(built.circuit);
-      setNetlist(r.spice_netlist);
-      setSim(r.valid
-        ? { state: "idle" }
-        : { state: "error", message: "ERC failed", issues: r.issues });
-      setNotice(r.valid ? `ERC passed${r.issues.length ? ` with ${r.issues.length} warning(s)` : ""}` : null);
-    } catch (e) {
-      setSim({ state: "error", message: (e as Error).message, issues: (e as any).issues });
-    }
-  };
-
+  // ---- simulation
   const runSim = async () => {
     if (built.issues.length) { setSim({ state: "error", message: built.issues.join("; ") }); return; }
     setSim({ state: "running" });
@@ -183,22 +216,31 @@ export default function App() {
     }
   };
 
+  const issueRow = (i: api.ErcIssue, k: number) => (
+    <div key={k} className={`issue ${i.severity}`}
+         onMouseEnter={() => setHighlightNet(i.refs.find((r) => conn.netPoints.has(r)) ?? null)}
+         onMouseLeave={() => setHighlightNet(null)}>
+      <b>{i.code}</b> {i.message}
+    </div>
+  );
+
   return (
     <div className="app">
       <header>
         <strong>CircuitForge</strong> <span className="muted">schematic editor · POC</span>
+        {project && <span className="muted"> · {project.link.name}{dirty ? " ●" : ""}</span>}
         <div className="spacer" />
-        <button onClick={() => { if (confirm("Discard the current schematic?")) replaceDoc(emptyDoc()); }}>New</button>
+        <button onClick={() => { if (confirmDiscard("Start a new schematic") && (project || confirm("Discard the current schematic?"))) replaceDoc(emptyDoc(), null); }}>New</button>
         <select value="" onChange={(e) => {
-          if (e.target.value && confirm("Replace the current schematic with the example?"))
-            replaceDoc(e.target.value === "rc" ? exampleRC() : exampleDivider());
+          const ex = EXAMPLES[e.target.value];
+          if (ex && confirmDiscard("Load an example") && confirm(`Replace the current schematic with "${ex.label}"?`))
+            replaceDoc(ex.make(), null);
         }}>
           <option value="">Examples…</option>
-          <option value="rc">RC low-pass step</option>
-          <option value="div">Voltage divider</option>
+          {Object.entries(EXAMPLES).map(([k, ex]) => <option key={k} value={k}>{ex.label}</option>)}
         </select>
-        <button onClick={() => fileRef.current?.click()}>Open…</button>
-        <button onClick={download} title="Ctrl+S">Save</button>
+        <button onClick={() => fileRef.current?.click()}>Open file…</button>
+        <button onClick={download} title="Ctrl+S — download as .cfschematic.json">Download</button>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden
                onChange={(e) => { const f = e.target.files?.[0]; if (f) open(f); e.target.value = ""; }} />
         <button onClick={undo} disabled={!hist.past.length} title="Ctrl+Z">Undo</button>
@@ -231,6 +273,7 @@ export default function App() {
 
         <main className="canvas-wrap">
           <Schematic doc={doc} conn={conn} tool={tool} selection={selection} highlightNet={highlightNet}
+                     errorParts={errorParts} errorNets={errorNets}
                      onSelect={setSelection} onPlace={onPlace} onAddWires={onAddWires} onMovePart={onMovePart} />
         </main>
 
@@ -242,11 +285,27 @@ export default function App() {
             : <DocInspector doc={doc} onName={(name) => update((d) => ({ ...d, name }))}
                             onAnalysis={(analysis) => update((d) => ({ ...d, analysis }))} />}
 
+          <ProjectPanel link={project?.link ?? null} dirty={dirty} doc={doc}
+                        circuit={built.issues.length ? null : built.circuit}
+                        onLinked={(link, saved) => setProject({ link, saved: serializeDoc(saved) })}
+                        onLoad={(d, link) => replaceDoc(d, { link, saved: serializeDoc(d) })}
+                        onUnlink={() => setProject(null)} />
+
           <div className="panel">
-            <h3>nets</h3>
+            <h3>
+              ERC{" "}
+              {built.issues.length ? <span className="badge bad">editor issues</span>
+                : erc.state === "pending" ? <span className="badge">checking…</span>
+                : erc.state === "offline" ? <span className="badge bad">backend offline</span>
+                : ercErrors.length ? <span className="badge bad">{ercErrors.length} error{ercErrors.length > 1 ? "s" : ""}</span>
+                : <span className="badge good">clean{ercIssues.length ? ` · ${ercIssues.length} warning(s)` : ""}</span>}
+            </h3>
+            {built.issues.map((i) => <div key={i} className="issue error">{i}</div>)}
+            {erc.state === "offline" && <div className="issue warning">{erc.message}</div>}
+            {ercIssues.map(issueRow)}
             <ul className="nets">
               {[...new Set(conn.netOfPin.values())].sort().map((n) => (
-                <li key={n} className={highlightNet === n ? "hi" : ""}
+                <li key={n} className={`${highlightNet === n ? "hi" : ""}${errorNets.has(n) ? " err" : ""}`}
                     onMouseEnter={() => setHighlightNet(n)} onMouseLeave={() => setHighlightNet(null)}>
                   {n === "0" ? "0 (ground)" : n}
                   <span className="muted"> · {[...conn.netOfPin.entries()].filter(([, v]) => v === n)
@@ -254,26 +313,24 @@ export default function App() {
                 </li>
               ))}
             </ul>
-            {conn.issues.map((i) => <div key={i} className="issue error">{i}</div>)}
+            {erc.state === "ok" && erc.netlist && <>
+              <a href="#" className="small" onClick={(e) => { e.preventDefault(); setShowNetlist((s) => !s); }}>
+                {showNetlist ? "hide" : "show"} generated SPICE netlist</a>
+              {showNetlist && <pre>{erc.netlist}</pre>}
+            </>}
           </div>
 
           <div className="panel">
             <h3>simulate</h3>
             <div className="buttons">
-              <button onClick={runValidate}>Check (ERC)</button>
               <button className="primary" onClick={runSim} disabled={sim.state === "running"}>
-                {sim.state === "running" ? "Running…" : `Run ${doc.analysis.type}`}
+                {sim.state === "running" ? "Running…" : `Run ${doc.analysis.type === "op" ? "DC operating point" : "transient"}`}
               </button>
             </div>
             {notice && <div className="notice" onClick={() => setNotice(null)}>{notice}</div>}
             {sim.state === "error" && <>
               <div className="issue error">{sim.message}</div>
-              {sim.issues?.map((i, k) => (
-                <div key={k} className={`issue ${i.severity}`}
-                     onMouseEnter={() => setHighlightNet(i.refs[0] ?? null)} onMouseLeave={() => setHighlightNet(null)}>
-                  <b>{i.code}</b> {i.message}
-                </div>
-              ))}
+              {sim.issues?.map(issueRow)}
             </>}
             {sim.state === "done" && <>
               {sim.job.values && (
@@ -283,14 +340,14 @@ export default function App() {
                   ))}
                 </tbody></table>
               )}
-              {sim.traces && <Plot key={sim.job.id} traces={sim.traces} />}
+              {sim.traces && <Scope key={sim.job.id} traces={sim.traces} settings={doc.instruments?.scope}
+                                    onSettings={onScopeSettings} />}
               <div className="muted small">
                 ngspice {String(sim.job.metadata?.engine_version ?? "?")} · fidelity {String(sim.job.metadata?.fidelity ?? "?")}
                 {sim.traces && ` · ${sim.traces.time.length} points`}
               </div>
               {sim.warnings.map((w, k) => <div key={k} className="issue warning">{w}</div>)}
             </>}
-            {netlist && <details><summary>generated SPICE netlist</summary><pre>{netlist}</pre></details>}
           </div>
         </aside>
       </div>

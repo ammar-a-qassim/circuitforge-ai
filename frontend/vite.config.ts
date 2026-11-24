@@ -8,7 +8,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     proxy: {
-      "/api": { target: "http://127.0.0.1:8000", rewrite: (p) => p.replace(/^\/api/, "") },
+      "/api": { target: `http://127.0.0.1:${process.env.CF_API_PORT ?? 8000}`, rewrite: (p) => p.replace(/^\/api/, "") },
     },
   },
 });

@@ -91,3 +91,17 @@ def test_committed_json_schema_is_current():
     path = Path(__file__).resolve().parents[1] / "schemas" / "circuit.v1.json"
     assert json.loads(path.read_text()) == Circuit.model_json_schema(), \
         "run: python scripts/export_schema.py"
+
+
+def _tran(pulse, step=1e-5, stop=5e-3):
+    return Circuit.model_validate({"analysis": {"type": "tran", "step": step, "stop": stop}, "components": [
+        {"type": "vsource", "id": "V1", "nodes": ["in", "0"], "pulse": {"v1": 0, "v2": 5, **pulse}},
+        {"type": "resistor", "id": "R1", "nodes": ["in", "0"], "resistance": 1e3}]})
+
+
+def test_erc_tran_warnings():
+    warn = lambda c: {i.code for i in erc(c) if i.severity == "warning"}
+    assert warn(_tran({})) == set()                                   # single step: fine
+    assert warn(_tran({"delay": 1e-2})) == {"source_inactive"}
+    assert warn(_tran({"width": 2e-5, "period": 1e-4})) == {"undersampled_source"}
+    assert warn(_tran({"width": 2.5e-4, "period": 1e-3}, step=1e-6)) == set()

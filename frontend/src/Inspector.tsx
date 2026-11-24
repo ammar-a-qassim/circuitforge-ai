@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Analysis, ID_RE, NODE_RE, Part, Pulse, SchematicDoc, UNIT, formatEng, parseEng } from "./model";
 
 /** Text field accepting engineering notation; commits on blur / Enter. */
-function EngInput({ value, unit = "", min, onCommit }: {
+export function EngInput({ value, unit = "", min, onCommit }: {
   value: number | undefined; unit?: string; min?: "positive" | "nonneg"; onCommit: (v: number) => void;
 }) {
   const [text, setText] = useState(formatEng(value));

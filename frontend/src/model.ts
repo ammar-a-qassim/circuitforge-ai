@@ -29,6 +29,11 @@ export interface Wire { id: string; a: Pt; b: Pt }
 
 export type Analysis = { type: "op" } | { type: "tran"; step: number; stop: number };
 
+export interface ScopeChannel { trace: string | null; scale: number; offset: number }
+export interface ScopeSettings { channels: ScopeChannel[]; tdiv: number; tpos: number }
+/** Instrument setups are saved with the schematic (docs/02 instrument_settings). */
+export interface Instruments { scope?: ScopeSettings }
+
 export interface SchematicDoc {
   format: "circuitforge.schematic";
   version: 1;
@@ -36,6 +41,7 @@ export interface SchematicDoc {
   parts: Part[];
   wires: Wire[];
   analysis: Analysis;
+  instruments?: Instruments;
 }
 
 export const ELECTRICAL: ElectricalKind[] = ["resistor", "capacitor", "inductor", "vsource", "isource"];
@@ -323,7 +329,14 @@ export function parseDoc(text: string): SchematicDoc {
   const an = d.analysis;
   if (!(an?.type === "op" || (an?.type === "tran" && isNum(an.step) && isNum(an.stop))))
     throw new Error("invalid analysis");
-  return { format: d.format, version: 1, name: String(d.name ?? "untitled"), parts: d.parts, wires: d.wires, analysis: an };
+  const out: SchematicDoc = { format: d.format, version: 1, name: String(d.name ?? "untitled"),
+                             parts: d.parts, wires: d.wires, analysis: an };
+  const sc = d.instruments?.scope;
+  if (sc && Array.isArray(sc.channels) && sc.channels.length <= 8 && isNum(sc.tdiv) && sc.tdiv > 0 && isNum(sc.tpos)
+      && sc.channels.every((c: any) => (c.trace === null || typeof c.trace === "string") && isNum(c.scale) && c.scale > 0 && isNum(c.offset))) {
+    out.instruments = { scope: sc };
+  } // invalid/absent instrument settings are dropped, not fatal
+  return out;
 }
 
 export function serializeDoc(doc: SchematicDoc): string {
@@ -378,3 +391,50 @@ export function exampleDivider(): SchematicDoc {
     ],
   };
 }
+
+/** RLC series step response: lightly damped ringing (f_d = 5030.5 Hz). Exit-gate circuit. */
+export function exampleRLC(): SchematicDoc {
+  return {
+    format: "circuitforge.schematic", version: 1, name: "RLC ringing",
+    analysis: { type: "tran", step: 1e-6, stop: 2e-3 },
+    parts: [
+      { id: "V1", kind: "vsource", x: 200, y: 300, rot: 0, dc: 0, pulse: { v1: 0, v2: 1, delay: 0, rise: 1e-9, fall: 1e-9, width: 1, period: 2 } },
+      { id: "R1", kind: "resistor", x: 280, y: 260, rot: 0, value: 2 },
+      { id: "L1", kind: "inductor", x: 400, y: 260, rot: 0, value: 1e-3 },
+      { id: "C1", kind: "capacitor", x: 480, y: 300, rot: 90, value: 1e-6 },
+      { id: "GND1", kind: "ground", x: 340, y: 380, rot: 0 },
+      { id: "NET1", kind: "label", x: 200, y: 220, rot: 0, name: "in" },
+      { id: "NET2", kind: "label", x: 480, y: 220, rot: 0, name: "out" },
+    ],
+    wires: [
+      { id: "w1", a: { x: 200, y: 260 }, b: { x: 240, y: 260 } },
+      { id: "w2", a: { x: 320, y: 260 }, b: { x: 360, y: 260 } },
+      { id: "w3", a: { x: 440, y: 260 }, b: { x: 480, y: 260 } },
+      { id: "w4", a: { x: 200, y: 340 }, b: { x: 200, y: 380 } },
+      { id: "w5", a: { x: 200, y: 380 }, b: { x: 480, y: 380 } },
+      { id: "w6", a: { x: 480, y: 340 }, b: { x: 480, y: 380 } },
+      { id: "w7", a: { x: 200, y: 220 }, b: { x: 200, y: 260 } },
+      { id: "w8", a: { x: 480, y: 220 }, b: { x: 480, y: 260 } },
+    ],
+  };
+}
+
+/** 1 kHz 25 % PWM into an RC low-pass (tau = 10 ms): output averages ~1.25 V. Exit-gate circuit. */
+export function examplePWM(): SchematicDoc {
+  const d = exampleRC();
+  d.name = "PWM into RC filter";
+  d.analysis = { type: "tran", step: 1e-5, stop: 8e-2 };
+  d.parts = d.parts.map((p) =>
+    p.id === "V1" ? { ...p, pulse: { v1: 0, v2: 5, delay: 0, rise: 1e-6, fall: 1e-6, width: 2.5e-4, period: 1e-3 } }
+    : p.id === "R1" ? { ...p, value: 10e3 }
+    : p.id === "NET2" ? { ...p, name: "pwm" }
+    : p);
+  return d;
+}
+
+export const EXAMPLES: Record<string, { label: string; make: () => SchematicDoc }> = {
+  rc: { label: "RC low-pass step", make: exampleRC },
+  rlc: { label: "RLC ringing", make: exampleRLC },
+  pwm: { label: "PWM into RC filter", make: examplePWM },
+  divider: { label: "Voltage divider (op)", make: exampleDivider },
+};

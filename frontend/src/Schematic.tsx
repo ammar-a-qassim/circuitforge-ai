@@ -16,6 +16,9 @@ interface Props {
   tool: Tool;
   selection: Selection;
   highlightNet: string | null;
+  /** ERC: part ids (lower-case) and net names with errors */
+  errorParts: Set<string>;
+  errorNets: Set<string>;
   onSelect: (s: Selection) => void;
   onPlace: (kind: Kind, at: Pt) => void;
   onAddWires: (segments: [Pt, Pt][]) => void;
@@ -84,6 +87,8 @@ export function Schematic(p: Props) {
 
   const hiPts = p.highlightNet ? p.conn.netPoints.get(p.highlightNet) ?? [] : [];
   const hiWire = (a: Pt, b: Pt) => hiPts.some((q) => samePt(q, a) || samePt(q, b));
+  const errPts = new Set([...p.errorNets].flatMap((n) => (p.conn.netPoints.get(n) ?? []).map((q) => `${q.x},${q.y}`)));
+  const errWire = (a: Pt, b: Pt) => errPts.has(`${a.x},${a.y}`) || errPts.has(`${b.x},${b.y}`);
 
   return (
     <svg
@@ -113,7 +118,7 @@ export function Schematic(p: Props) {
              onPointerDown={(e) => { if (p.tool.mode !== "select") return; e.stopPropagation(); p.onSelect({ type: "wire", id: w.id }); }}>
             <line x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} className="wire-hit" />
             <line x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y}
-                  className={`wire${sel ? " selected" : ""}${hiWire(w.a, w.b) ? " net-hi" : ""}`} />
+                  className={`wire${sel ? " selected" : ""}${hiWire(w.a, w.b) ? " net-hi" : ""}${errWire(w.a, w.b) ? " erc-error" : ""}`} />
           </g>
         );
       })}
@@ -121,6 +126,7 @@ export function Schematic(p: Props) {
       {p.doc.parts.map((part) => (
         <PartView key={part.id} part={part}
                   selected={p.selection?.type === "part" && p.selection.id === part.id}
+                  error={p.errorParts.has(part.id.toLowerCase())}
                   showPins={p.tool.mode === "wire"}
                   onPointerDown={(e) => onPartDown(e, part)} />
       ))}
@@ -136,16 +142,17 @@ export function Schematic(p: Props) {
   );
 }
 
-function PartView({ part, selected, showPins, onPointerDown }: {
-  part: Part; selected: boolean; showPins: boolean; onPointerDown: (e: React.PointerEvent) => void;
+function PartView({ part, selected, error, showPins, onPointerDown }: {
+  part: Part; selected: boolean; error: boolean; showPins: boolean; onPointerDown: (e: React.PointerEvent) => void;
 }) {
   const vertical = (part.kind === "vsource" || part.kind === "isource") !== (part.rot === 90 || part.rot === 270);
   const text = partText(part);
   const tx = vertical ? 26 : 0;
   return (
-    <g className={`part${selected ? " selected" : ""}`} onPointerDown={onPointerDown}>
+    <g className={`part${selected ? " selected" : ""}${error ? " erc-error" : ""}`} onPointerDown={onPointerDown}>
       <g transform={`translate(${part.x} ${part.y}) rotate(${part.rot})`}>
-        <rect className="part-hit" x={-44} y={-22} width={88} height={44}
+        {/* body only, so clicks on wires right next to the pins still hit the wire */}
+        <rect className="part-hit" x={-30} y={-20} width={60} height={40}
               transform={part.kind === "vsource" || part.kind === "isource" ? "rotate(90)" : undefined} />
         <Symbol kind={part.kind} />
       </g>

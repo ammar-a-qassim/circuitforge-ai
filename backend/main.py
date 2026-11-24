@@ -1,12 +1,24 @@
+from typing import Any
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from backend import spice
 from backend.jobs import JobQueue, QueueFull
 from backend.netlist import Circuit, erc, to_spice
+from backend.projects import Conflict, InvalidSchematic, NotFound, ProjectStore
 
-app = FastAPI(title="CircuitForge POC", version="0.2.0")
+app = FastAPI(title="CircuitForge POC", version="0.3.0")
 queue = JobQueue(workers=2, max_pending=50)
+_store: ProjectStore | None = None
+
+
+def store() -> ProjectStore:
+    """Opened lazily (DB path: $CF_DB or starter/data/circuitforge.db); tests swap it out."""
+    global _store
+    if _store is None:
+        _store = ProjectStore()
+    return _store
 
 
 class Divider(BaseModel):
@@ -73,3 +85,58 @@ def get_traces(job_id: str):
     if job.result["analysis"] != "tran":
         raise HTTPException(409, "op analysis has no traces; see 'values' on the simulation")
     return {"id": job.id, "traces": job.result["traces"]}
+
+
+# ---------------------------------------------------------------- projects
+
+class NewProject(BaseModel):
+    name: str = Field(min_length=1, max_length=100, pattern=r"^[^\r\n]*$")
+
+
+class NewVersion(BaseModel):
+    parent: int | None = Field(description="version this edit is based on; null for the first version")
+    message: str = Field(default="", max_length=500)
+    schematic: dict[str, Any]
+    circuit: dict[str, Any] | None = None
+
+
+def _project_call(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except NotFound as e:
+        raise HTTPException(404, str(e))
+    except Conflict as e:
+        raise HTTPException(409, {"message": str(e), "latest_version": e.latest})
+    except InvalidSchematic as e:
+        raise HTTPException(422, str(e))
+
+
+@app.post("/projects", status_code=201)
+def create_project(req: NewProject):
+    return store().create_project(req.name)
+
+
+@app.get("/projects")
+def list_projects():
+    return store().list_projects()
+
+
+@app.get("/projects/{pid}")
+def get_project(pid: str):
+    return _project_call(store().get_project, pid)
+
+
+@app.post("/projects/{pid}/versions", status_code=201)
+def create_version(pid: str, req: NewVersion):
+    return _project_call(store().save_version, pid, parent=req.parent, message=req.message,
+                         schematic=req.schematic, circuit=req.circuit)
+
+
+@app.get("/projects/{pid}/versions")
+def list_versions(pid: str):
+    return _project_call(store().list_versions, pid)
+
+
+@app.get("/projects/{pid}/versions/{number}")
+def get_version(pid: str, number: int):
+    return _project_call(store().get_version, pid, number)
