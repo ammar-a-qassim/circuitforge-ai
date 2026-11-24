@@ -2,6 +2,8 @@
 // backend's canonical Circuit JSON v1 (schemas/circuit.v1.json).
 // The schematic view keeps its own coordinates; the netlist is derived from it.
 
+import { BreadboardDoc, bbDivider, bbRC, bbRLC, parseBreadboard } from "./breadboard";
+
 export const GRID = 20;
 
 export type Pt = { x: number; y: number };
@@ -42,6 +44,8 @@ export interface SchematicDoc {
   wires: Wire[];
   analysis: Analysis;
   instruments?: Instruments;
+  /** physical breadboard layout of the same parts (checked against the schematic, never the source of nets) */
+  breadboard?: BreadboardDoc;
 }
 
 export const ELECTRICAL: ElectricalKind[] = ["resistor", "capacitor", "inductor", "vsource", "isource"];
@@ -336,6 +340,7 @@ export function parseDoc(text: string): SchematicDoc {
       && sc.channels.every((c: any) => (c.trace === null || typeof c.trace === "string") && isNum(c.scale) && c.scale > 0 && isNum(c.offset))) {
     out.instruments = { scope: sc };
   } // invalid/absent instrument settings are dropped, not fatal
+  if (d.breadboard !== undefined) out.breadboard = parseBreadboard(d.breadboard); // layout is user work: invalid = error
   return out;
 }
 
@@ -366,6 +371,7 @@ export function exampleRC(): SchematicDoc {
       { id: "w6", a: { x: 400, y: 220 }, b: { x: 400, y: 260 } },
       { id: "w7", a: { x: 200, y: 220 }, b: { x: 200, y: 260 } },
     ],
+    breadboard: bbRC(),
   };
 }
 
@@ -389,6 +395,7 @@ export function exampleDivider(): SchematicDoc {
       { id: "w6", a: { x: 200, y: 400 }, b: { x: 360, y: 400 } },
       { id: "w7", a: { x: 360, y: 380 }, b: { x: 360, y: 400 } },
     ],
+    breadboard: bbDivider(),
   };
 }
 
@@ -416,6 +423,7 @@ export function exampleRLC(): SchematicDoc {
       { id: "w7", a: { x: 200, y: 220 }, b: { x: 200, y: 260 } },
       { id: "w8", a: { x: 480, y: 220 }, b: { x: 480, y: 260 } },
     ],
+    breadboard: bbRLC(),
   };
 }
 

@@ -93,3 +93,31 @@ pre { background: #f9fafb; padding: 8px; font-size: 11px; overflow-x: auto; }
 .meas { border-collapse: collapse; margin-top: 8px; font-size: 11px; width: 100%; }
 .meas th { text-align: left; color: #6b7280; font-weight: 500; padding: 2px 6px; border-bottom: 1px solid #e5e7eb; }
 .meas td { font-family: ui-monospace, monospace; padding: 2px 6px; white-space: nowrap; }
+
+/* breadboard */
+.view-tabs { display: flex; gap: 4px; padding: 6px 8px 0; background: #fafafa; position: sticky; top: 0; left: 0; z-index: 1; }
+.view-tabs button { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.bb-wrap { padding: 8px; }
+.bb { display: block; user-select: none; }
+.bb.tool-wire, .bb.tool-place { cursor: crosshair; }
+.bb-board { fill: #f5f5f0; stroke: #d6d3d1; }
+.bb-channel { fill: #e7e5e4; }
+.bb-label { font-size: 9px; fill: #78716c; text-anchor: middle; } .bb-label.col { font-size: 8px; }
+.rail-plus { stroke: #dc2626; stroke-width: 1.5; } .rail-minus { stroke: #2563eb; stroke-width: 1.5; }
+.rail-unknown circle { fill: #fef3c7; stroke: #d97706; } .rail-unknown text { font-size: 10px; font-weight: 700; fill: #b45309; text-anchor: middle; }
+.hole { fill: #57534e; }
+.hole.node-hi { fill: #f59e0b; } .hole.issue-hi { fill: #dc2626; stroke: #dc2626; stroke-width: 3; } .hole.pending { fill: #2563eb; }
+.bb-wire .wire-body { fill: none; stroke-width: 4; stroke-linecap: round; pointer-events: none; }
+.bb-wire .wire-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+.bb-wire.selected .wire-body { stroke-width: 6; filter: drop-shadow(0 0 2px #2563eb); }
+.bb-part { cursor: move; } .bb-part .lead { stroke: #a8a29e; stroke-width: 2.5; stroke-linecap: round; }
+.bb-part .body { stroke: #44403c; stroke-width: 1; } .bb-part.selected .body { stroke: #2563eb; stroke-width: 2.5; }
+.bb-part-id { font-size: 10px; font-weight: 700; fill: #1c1917; text-anchor: middle; pointer-events: none; }
+.bb-part-val { font-weight: 400; fill: #57534e; }
+.bb-polarity { font-size: 11px; font-weight: 700; fill: #dc2626; pointer-events: none; }
+.grip { fill: #fff; stroke: #2563eb; stroke-width: 2; cursor: grab; }
+.ghost { stroke: #2563eb; stroke-width: 3; stroke-dasharray: 5 3; pointer-events: none; opacity: .8; }
+.bb-status { padding: 4px 8px; color: #57534e; min-height: 22px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+.swatch { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #a8a29e; cursor: pointer; }
+.swatch.on { outline: 2px solid #2563eb; outline-offset: 1px; }

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
+import { BbSelection, BbTool, Breadboard, WIRE_HEX } from "./Breadboard";
+import {
+  BOARDS, BOARD_IDS, BoardId, BreadboardDoc, RailMode, WIRE_COLORS, WireColor, compareBreadboard, emptyBreadboard,
+  nextBbWireId, partsFromCircuit, railsMayBeSplit,
+} from "./breadboard";
 import { DocInspector, PartInspector } from "./Inspector";
 import {
   EXAMPLES, Kind, Part, Pt, Rot, SchematicDoc, ScopeSettings, emptyDoc, extractConnectivity,
@@ -57,6 +62,12 @@ export default function App() {
   const [highlightNet, setHighlightNet] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [project, setProject] = useState<ProjectState>(loadProject);
+  const [view, setView] = useState<"schematic" | "breadboard">("schematic");
+  const [bbTool, setBbTool] = useState<BbTool>({ mode: "select" });
+  const [bbSel, setBbSel] = useState<BbSelection>(null);
+  const [wireColor, setWireColor] = useState<WireColor>("red");
+  const [bbHighlight, setBbHighlight] = useState<Set<string>>(new Set());
+  const [bbNotice, setBbNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const conn = useMemo(() => extractConnectivity(doc), [doc]);
@@ -64,6 +75,12 @@ export default function App() {
   const circuitJson = useMemo(() => JSON.stringify(built.circuit), [built]);
   const docJson = useMemo(() => serializeDoc(doc), [doc]);
   const dirty = project !== null && project.saved !== docJson;
+
+  // breadboard view: checked live against the schematic's nets
+  const bb = doc.breadboard ?? emptyBreadboard();
+  const sch = useMemo(() => partsFromCircuit(built.circuit), [built]);
+  const bbResult = useMemo(() => compareBreadboard(sch, bb), [sch, bb]);
+  const unplaced = sch.filter((p) => !bb.parts.some((x) => x.id === p.id));
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, docJson); }, [docJson]);
   useEffect(() => { localStorage.setItem(PROJECT_KEY, JSON.stringify(project)); }, [project]);
@@ -113,17 +130,31 @@ export default function App() {
     update(() => d);
     setProject(nextProject);
     setSelection(null); setSim({ state: "idle" }); setTool({ mode: "select" });
+    setBbSel(null); setBbTool({ mode: "select" });
   };
 
   const selectedPart = selection?.type === "part" ? doc.parts.find((p) => p.id === selection.id) : undefined;
+
+  const bbUpdate = (fn: (b: BreadboardDoc) => BreadboardDoc) =>
+    update((d) => ({ ...d, breadboard: fn(d.breadboard ?? emptyBreadboard()) }));
 
   const patchPart = (id: string, patch: Partial<Part>, record = true) =>
     update((d) => ({ ...d, parts: d.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)) }), record);
 
   const deleteSelection = () => {
+    if (view === "breadboard") {
+      if (!bbSel) return;
+      bbUpdate((b) => bbSel.type === "part"
+        ? { ...b, parts: b.parts.filter((p) => p.id !== bbSel.id) }
+        : { ...b, wires: b.wires.filter((w) => w.id !== bbSel.id) });
+      setBbSel(null);
+      return;
+    }
     if (!selection) return;
     update((d) => selection.type === "part"
-      ? { ...d, parts: d.parts.filter((p) => p.id !== selection.id) }
+      ? { ...d, parts: d.parts.filter((p) => p.id !== selection.id),
+          // the physical part goes with it
+          ...(d.breadboard && { breadboard: { ...d.breadboard, parts: d.breadboard.parts.filter((p) => p.id !== selection.id) } }) }
       : { ...d, wires: d.wires.filter((w) => w.id !== selection.id) });
     setSelection(null);
   };
@@ -143,6 +174,10 @@ export default function App() {
       if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); download(); return; }
       if (mod) return;
       if (e.key === "Delete" || e.key === "Backspace") deleteSelection();
+      else if (view === "breadboard") {
+        if (e.key === "Escape" || e.key === "s" || e.key === "S") setBbTool({ mode: "select" });
+        else if (e.key === "w" || e.key === "W") setBbTool({ mode: "wire" });
+      }
       else if (e.key === "r" || e.key === "R") rotateSelection();
       else if (e.key === "Escape") setTool({ mode: "select" });
       else if (e.key === "w" || e.key === "W") setTool({ mode: "wire" });
@@ -172,7 +207,9 @@ export default function App() {
   const onMovePart = (id: string, at: Pt, begin: boolean) => patchPart(id, { x: at.x, y: at.y }, begin);
 
   const onRename = (oldId: string, newId: string) => {
-    update((d) => ({ ...d, parts: d.parts.map((p) => (p.id === oldId ? { ...p, id: newId } : p)) }));
+    update((d) => ({ ...d, parts: d.parts.map((p) => (p.id === oldId ? { ...p, id: newId } : p)),
+      ...(d.breadboard && { breadboard: { ...d.breadboard,
+        parts: d.breadboard.parts.map((p) => (p.id === oldId ? { ...p, id: newId } : p)) } }) }));
     setSelection({ type: "part", id: newId });
   };
 
@@ -248,6 +285,28 @@ export default function App() {
       </header>
 
       <div className="body">
+        {view === "breadboard" ? (
+        <aside className="toolbar">
+          <button className={bbTool.mode === "select" ? "active" : ""} onClick={() => setBbTool({ mode: "select" })} title="S">Select</button>
+          <button className={bbTool.mode === "wire" ? "active" : ""} onClick={() => setBbTool({ mode: "wire" })}
+                  title="W: click two holes; Esc to stop">Jumper</button>
+          <div className="swatches" title="wire colour (visual only; never changes connectivity)">
+            {WIRE_COLORS.map((c) => (
+              <span key={c} className={`swatch${wireColor === c ? " on" : ""}`} style={{ background: WIRE_HEX[c] }} title={c}
+                    onClick={() => { setWireColor(c); if (bbSel?.type === "wire") bbUpdate((b) => ({ ...b, wires: b.wires.map((w) => (w.id === bbSel.id ? { ...w, color: c } : w)) })); }} />
+            ))}
+          </div>
+          <hr />
+          <span className="muted small">to place</span>
+          {unplaced.length === 0 && <span className="muted small">all parts placed</span>}
+          {unplaced.map((p) => (
+            <button key={p.id} className={bbTool.mode === "place" && bbTool.id === p.id ? "active" : ""}
+                    onClick={() => setBbTool({ mode: "place", id: p.id })} title="click two holes for its leads">{p.id}</button>
+          ))}
+          <hr />
+          <button onClick={deleteSelection} disabled={!bbSel} title="Del">Delete</button>
+        </aside>
+        ) : (
         <aside className="toolbar">
           <button className={tool.mode === "select" ? "active" : ""} onClick={() => setTool({ mode: "select" })}
                   title="S">Select</button>
@@ -270,14 +329,64 @@ export default function App() {
           <button onClick={rotateSelection} disabled={!selectedPart} title="R">Rotate</button>
           <button onClick={deleteSelection} disabled={!selection} title="Del">Delete</button>
         </aside>
+        )}
 
         <main className="canvas-wrap">
-          <Schematic doc={doc} conn={conn} tool={tool} selection={selection} highlightNet={highlightNet}
-                     errorParts={errorParts} errorNets={errorNets}
-                     onSelect={setSelection} onPlace={onPlace} onAddWires={onAddWires} onMovePart={onMovePart} />
+          <div className="view-tabs">
+            <button className={view === "schematic" ? "active" : ""} onClick={() => setView("schematic")}>Schematic</button>
+            <button className={view === "breadboard" ? "active" : ""} onClick={() => setView("breadboard")}>
+              Breadboard{" "}
+              {bbResult.match ? <span className="badge good">matches</span>
+                : <span className="badge bad">{bbResult.issues.filter((i) => i.severity === "error").length || `${bbResult.placed}/${bbResult.total}`}
+                  {bbResult.issues.some((i) => i.severity === "error") ? " issue(s)" : " placed"}</span>}
+            </button>
+          </div>
+          {view === "schematic"
+            ? <Schematic doc={doc} conn={conn} tool={tool} selection={selection} highlightNet={highlightNet}
+                         errorParts={errorParts} errorNets={errorNets}
+                         onSelect={setSelection} onPlace={onPlace} onAddWires={onAddWires} onMovePart={onMovePart} />
+            : <Breadboard bb={bb} parts={doc.parts} sch={sch} result={bbResult} tool={bbTool} color={wireColor}
+                          selection={bbSel} highlightHoles={bbHighlight} onSelect={setBbSel} onNotice={setBbNotice}
+                          onPlace={(id, holes) => {
+                            bbUpdate((b) => ({ ...b, parts: [...b.parts.filter((p) => p.id !== id), { id, holes }] }));
+                            setBbTool({ mode: "select" }); setBbSel({ type: "part", id });
+                          }}
+                          onAddWire={(a, b2) => bbUpdate((b) => ({ ...b, wires: [...b.wires, { id: nextBbWireId(b), a, b: b2, color: wireColor }] }))}
+                          onMove={(sel, [h0, h1]) => bbUpdate((b) => sel.type === "part"
+                            ? { ...b, parts: b.parts.map((p) => (p.id === sel.id ? { ...p, holes: [h0, h1] } : p)) }
+                            : { ...b, wires: b.wires.map((w) => (w.id === sel.id ? { ...w, a: h0, b: h1 } : w)) })} />}
         </main>
 
         <aside className="side">
+          {view === "breadboard" && (
+            <div className="panel bb-panel">
+              <h3>
+                breadboard check{" "}
+                {bbResult.match ? <span className="badge good">matches schematic</span>
+                  : <span className="badge bad">{bbResult.placed}/{bbResult.total} placed · {bbResult.issues.filter((i) => i.severity === "error").length} issue(s)</span>}
+              </h3>
+              <div className="row"><label>Board</label>
+                <select value={bb.board} onChange={(e) => bbUpdate((b) => ({ ...b, board: e.target.value as BoardId }))}>
+                  {BOARD_IDS.map((id) => <option key={id} value={id}>{BOARDS[id].title}</option>)}
+                </select></div>
+              {railsMayBeSplit(bb.board) && <div className="row"><label>Rails</label>
+                <select value={bb.rails} onChange={(e) => bbUpdate((b) => ({ ...b, rails: e.target.value as RailMode }))}>
+                  <option value="continuous">continuous, full length</option>
+                  <option value="split">split in the middle</option>
+                  <option value="unknown">not sure, check both ways</option>
+                </select></div>}
+              {bbNotice && <div className="notice" onClick={() => setBbNotice(null)}>{bbNotice}</div>}
+              {bbResult.match && <div className="notice">Every part is placed and each schematic net is exactly one connected node on the breadboard.</div>}
+              {bbResult.issues.map((i, k) => (
+                <div key={k} className={`issue ${i.severity}`}
+                     onMouseEnter={() => setBbHighlight(new Set(i.holes))} onMouseLeave={() => setBbHighlight(new Set())}>
+                  <b>{i.code}</b> {i.message}
+                </div>
+              ))}
+              <p className="hint">Wire colours are only visual. Two-lead R/L/C parts may go in either way round; sources are polar
+                (lead 1 = +). Hover an issue to see its holes.</p>
+            </div>
+          )}
           {selectedPart
             ? <PartInspector key={selectedPart.id} part={selectedPart} doc={doc}
                              onChange={(patch) => patchPart(selectedPart.id, patch)}

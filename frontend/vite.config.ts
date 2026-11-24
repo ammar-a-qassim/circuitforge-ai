@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
+    // only the frontend and the shared board definitions (schemas/breadboards.v1.json) are served
+    fs: { allow: [".", "../schemas"] },
     proxy: {
       "/api": { target: `http://127.0.0.1:${process.env.CF_API_PORT ?? 8000}`, rewrite: (p) => p.replace(/^\/api/, "") },
     },

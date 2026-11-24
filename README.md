@@ -87,3 +87,25 @@ PWM 1 kHz / 25 % into RC (mean 1.25 V, ripple ≈ 94 mV).
 
 **Browser end-to-end test**: `bash scripts/e2e.sh` (needs Google Chrome; uses ports 8001/5174 and a
 throwaway database, so it never touches your dev servers or data).
+
+## Breadboard view (roadmap weeks 9–10)
+Click the **Breadboard** tab. The breadboard is a second view of the same circuit: it never defines the
+netlist, it is *checked against* it, live, after every edit (`frontend/src/breadboard.ts`).
+
+- **Boards** (`schemas/breadboards.v1.json`, shared by frontend and backend): full 830, half 400,
+  mini 170. Each column is two 5-hole strips (a–e, f–j) across the centre channel; rails run lengthwise.
+- **Split rails**: some full-size boards break each rail in the middle. Choose *continuous*, *split*, or
+  *not sure*. With *not sure* the layout is checked both ways; if the answer differs you get
+  `ambiguous_rail` and must confirm your board.
+- **Editing**: pick a part from "to place" and click two holes; *Jumper* + two holes adds a wire;
+  drag a part/wire to move it, drag its end grips to move one lead; Del removes. Hover any hole to see
+  every hole it connects to and which schematic net is there.
+- **Wire colours are visual only.** R/L/C may go in either way round; voltage/current sources are polar.
+
+**Exit gate — connectivity comparison.** Issues: `open` (a net split into pieces), `short` (two nets
+joined), `shorted_part` (both leads in one strip), `reversed` (polar part backwards), `unplaced`,
+`extra_part`, `hole_conflict` (two leads in one hole), `bad_hole` (not on this board), `ambiguous_rail`.
+`match` = every part placed and no issues. 23 cases (the 4 examples + seeded faults) live in
+`tests/fixtures/breadboard_cases.json`; the Python twin (`backend/breadboard.py`) must give the identical
+issues, refs and holes for every one (`tests/test_breadboard.py`). Also: `POST /breadboard/compare
+{circuit, breadboard}`, `GET /breadboard/boards`, and the MCP tool `compare_breadboard`.

@@ -89,6 +89,55 @@ await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.
 await waitText(".panel h3", /ERC\s*clean/);
 step("undo -> ERC clean again");
 
+// ---- breadboard view (weeks 9-10): example layout matches; faults are caught live
+await page.select("header select", "rc");
+await clickButton(/^Breadboard/);
+await waitText(".bb-panel h3", /matches schematic/);
+step("RC example: breadboard matches schematic");
+const svgBox = await (await page.$("svg.bb")).boundingBox();
+const k = svgBox.width / (await page.$eval("svg.bb", (s) => s.viewBox.baseVal.width)); // board scales to fit
+const holeXY = (col, rowY) => ({ x: svgBox.x + k * (32 + col * 16), y: svgBox.y + k * (1.2 * 16 + rowY * 16) });
+let hp = holeXY(12, 4.5); // c12
+await page.mouse.move(hp.x, hp.y);
+await waitText(".bb-status", /c12 · 5 connected holes/);
+hp = holeXY(10, 2.5); // a10: jumper from T+ -> net "in"
+await page.mouse.move(hp.x, hp.y);
+await waitText(".bb-status", /net in/);
+step("hover: a strip shows its connected holes and schematic net");
+
+// drag the ground jumper's end from a20 to a21 -> open on net 0
+const j2 = (await page.$$(".bb-wire .wire-hit"))[1];
+const j2box = await j2.boundingBox();
+await page.mouse.click(j2box.x + j2box.width / 2, j2box.y + 2);
+await page.waitForSelector(".bb-wire.selected .grip");
+const from = holeXY(20, 2.5), to = holeXY(21, 2.5);
+await page.mouse.move(from.x, from.y); await page.mouse.down();
+await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up();
+await waitText(".bb-panel .issue.error", /net "0" is broken/);
+step("dragged ground jumper one column off -> open on net 0 reported");
+await page.screenshot({ path: SHOT.replace(".png", "-breadboard.png") });
+await page.keyboard.down("Control"); await page.keyboard.press("z"); await page.keyboard.up("Control");
+await waitText(".bb-panel h3", /matches schematic/);
+step("undo -> matches again");
+
+// rail mode "not sure": a layout entirely on the left half needs no confirmation
+const railSel = (await page.$$(".bb-panel select"))[1];
+await railSel.select("unknown");
+await waitText(".bb-panel h3", /matches schematic/);
+step("rail mode unknown: layout on one half of the rails needs no confirmation");
+
+// delete C1 on the breadboard -> back in the tray; place it again by clicking two holes
+for (const p of await page.$$(".bb-part")) {
+  const label = await p.$eval(".bb-part-id", (e) => e.textContent);
+  if (label.startsWith("C1")) { const b = await (await p.$(".body")).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); }
+}
+await page.keyboard.press("Delete");
+await waitText(".bb-panel h3", /2\/3 placed/);
+await clickButton(/^C1$/);
+for (const [col, ry] of [[15, 6.5], [20, 6.5]]) { const q = holeXY(col, ry); await page.mouse.click(q.x, q.y); }
+await waitText(".bb-panel h3", /matches schematic/);
+step("removed C1, re-placed it from the tray at e15-e20 -> matches");
+
 if (errors.length) { console.log("BROWSER ERRORS:\n" + errors.join("\n")); process.exitCode = 1; }
 else console.log("no browser console errors");
 await browser.close();

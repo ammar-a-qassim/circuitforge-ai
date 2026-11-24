@@ -1,0 +1,36 @@
+{
+  "$comment": "Solderless breadboard definitions, shared by frontend/src/breadboard.ts and backend/breadboard.py. Hole ids: terminal holes are <row><column> (a1 .. j63); power-rail holes are <rail><index> (T+1 .. B-50). Each column has two 5-hole terminal strips (a-e, f-j). Each rail is one strip, or two halves when split after hole 'split_after' (rail_split 'optional' means boards of this size exist both ways, so the user must say which one they have).",
+  "schema_version": 1,
+  "boards": {
+    "bb830": {
+      "title": "Full size · 830 tie-points",
+      "columns": 63,
+      "rails": ["T+", "T-", "B+", "B-"],
+      "rail_holes": 50,
+      "rail_group": 5,
+      "rail_first_column": 3,
+      "rail_split": "optional",
+      "split_after": 25
+    },
+    "bb400": {
+      "title": "Half size · 400 tie-points",
+      "columns": 30,
+      "rails": ["T+", "T-", "B+", "B-"],
+      "rail_holes": 25,
+      "rail_group": 5,
+      "rail_first_column": 2,
+      "rail_split": "never",
+      "split_after": null
+    },
+    "bb170": {
+      "title": "Mini · 170 tie-points, no rails",
+      "columns": 17,
+      "rails": [],
+      "rail_holes": 0,
+      "rail_group": 5,
+      "rail_first_column": 1,
+      "rail_split": "never",
+      "split_after": null
+    }
+  }
+}

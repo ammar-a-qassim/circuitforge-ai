@@ -1,0 +1,2688 @@
+[
+  {
+    "name": "rc ok",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": []
+    }
+  },
+  {
+    "name": "rlc ok",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RLC ringing",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 1,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "n1"
+          ],
+          "resistance": 2
+        },
+        {
+          "type": "inductor",
+          "id": "L1",
+          "nodes": [
+            "n1",
+            "out"
+          ],
+          "inductance": 0.001
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.000001,
+        "stop": 0.002
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c14"
+          ]
+        },
+        {
+          "id": "L1",
+          "holes": [
+            "d14",
+            "d20"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "e20",
+            "e25"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a25",
+          "b": "T-20",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 4,
+      "total": 4,
+      "issues": []
+    }
+  },
+  {
+    "name": "pwm ok",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "PWM into RC filter",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "pwm",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 0.000001,
+            "fall": 0.000001,
+            "width": 0.00025,
+            "period": 0.001
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "pwm",
+            "out"
+          ],
+          "resistance": 10000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.08
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": []
+    }
+  },
+  {
+    "name": "divider ok",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "Voltage divider",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "n1",
+            "0"
+          ],
+          "dc": 12
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "n1",
+            "out"
+          ],
+          "resistance": 10000
+        },
+        {
+          "type": "resistor",
+          "id": "R2",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "resistance": 4700
+        }
+      ],
+      "analysis": {
+        "type": "op"
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "b5",
+            "b10"
+          ]
+        },
+        {
+          "id": "R2",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+4",
+          "b": "a5",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a15",
+          "b": "T-12",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": []
+    }
+  },
+  {
+    "name": "rc on split rails",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "split",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": []
+    }
+  },
+  {
+    "name": "rlc all parts reversed",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RLC ringing",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 1,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "n1"
+          ],
+          "resistance": 2
+        },
+        {
+          "type": "inductor",
+          "id": "L1",
+          "nodes": [
+            "n1",
+            "out"
+          ],
+          "inductance": 0.001
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.000001,
+        "stop": 0.002
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c14",
+            "c10"
+          ]
+        },
+        {
+          "id": "L1",
+          "holes": [
+            "d20",
+            "d14"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "e25",
+            "e20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a25",
+          "b": "T-20",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 4,
+      "total": 4,
+      "issues": []
+    }
+  },
+  {
+    "name": "rc supply reversed",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T-1",
+            "T+1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "reversed",
+          "refs": [
+            "V1"
+          ],
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "short",
+          "refs": [
+            "0",
+            "in",
+            "C1.2",
+            "V1.1"
+          ],
+          "holes": [
+            "T-1",
+            "d20"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "short",
+          "refs": [
+            "0",
+            "in",
+            "R1.1",
+            "V1.2"
+          ],
+          "holes": [
+            "T+1",
+            "c10"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "0",
+            "C1.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T+1",
+            "d20"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "in",
+            "R1.1",
+            "V1.1"
+          ],
+          "holes": [
+            "T-1",
+            "c10"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc R1 in one strip",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "e10"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "shorted_part",
+          "refs": [
+            "R1"
+          ],
+          "holes": [
+            "c10",
+            "e10"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "short",
+          "refs": [
+            "in",
+            "out",
+            "R1.1",
+            "R1.2",
+            "V1.1"
+          ],
+          "holes": [
+            "T+1",
+            "c10",
+            "e10"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "out",
+            "C1.1",
+            "R1.2"
+          ],
+          "holes": [
+            "d15",
+            "e10"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc ground jumper missing",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "0",
+            "C1.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T-1",
+            "d20"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc jumper off by one",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a21",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "0",
+            "C1.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T-1",
+            "d20"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "divider resistors swapped",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "Voltage divider",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "n1",
+            "0"
+          ],
+          "dc": 12
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "n1",
+            "out"
+          ],
+          "resistance": 10000
+        },
+        {
+          "type": "resistor",
+          "id": "R2",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "resistance": 4700
+        }
+      ],
+      "analysis": {
+        "type": "op"
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "R2",
+          "holes": [
+            "b5",
+            "b10"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+4",
+          "b": "a5",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a15",
+          "b": "T-12",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "short",
+          "refs": [
+            "0",
+            "n1",
+            "R1.1",
+            "R2.2"
+          ],
+          "holes": [
+            "b10",
+            "c10"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "short",
+          "refs": [
+            "0",
+            "out",
+            "R1.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T-1",
+            "c15"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "short",
+          "refs": [
+            "n1",
+            "out",
+            "R2.1",
+            "V1.1"
+          ],
+          "holes": [
+            "T+1",
+            "b5"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "0",
+            "R2.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T-1",
+            "b10"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "n1",
+            "R1.1",
+            "V1.1"
+          ],
+          "holes": [
+            "T+1",
+            "c10"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "out",
+            "R1.2",
+            "R2.1"
+          ],
+          "holes": [
+            "b5",
+            "c15"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc C1 unplaced",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": false,
+      "placed": 2,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "warning",
+          "code": "unplaced",
+          "refs": [
+            "C1"
+          ],
+          "holes": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc extra part",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        },
+        {
+          "id": "R9",
+          "holes": [
+            "a40",
+            "a45"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "extra_part",
+          "refs": [
+            "R9"
+          ],
+          "holes": [
+            "a40",
+            "a45"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc on a mini board",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb170",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 1,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "bad_hole",
+          "refs": [
+            "C1"
+          ],
+          "holes": [
+            "d20"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "bad_hole",
+          "refs": [
+            "V1"
+          ],
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "bad_hole",
+          "refs": [
+            "j1"
+          ],
+          "holes": [
+            "T+5"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "bad_hole",
+          "refs": [
+            "j2"
+          ],
+          "holes": [
+            "T-15",
+            "a20"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc fits a half board ok",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb400",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": []
+    }
+  },
+  {
+    "name": "rc half board, rail hole 30 does not exist",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb400",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-30",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "bad_hole",
+          "refs": [
+            "j2"
+          ],
+          "holes": [
+            "T-30"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "0",
+            "C1.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T-1",
+            "d20"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc hole conflict",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "c10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-15",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "hole_conflict",
+          "refs": [
+            "R1.1",
+            "j1"
+          ],
+          "holes": [
+            "c10"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc far ground, continuous",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-30",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": []
+    }
+  },
+  {
+    "name": "rc far ground, split",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "split",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-30",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "0",
+            "C1.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T-1",
+            "d20"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc far ground, unknown",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "unknown",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-30",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "ambiguous_rail",
+          "refs": [],
+          "holes": [
+            "T+1",
+            "T+5",
+            "T-1",
+            "T-30"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "0",
+            "C1.2",
+            "V1.2"
+          ],
+          "holes": [
+            "T-1",
+            "d20"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rc far ground, unknown, bridged",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RC low-pass step",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 5,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "out"
+          ],
+          "resistance": 1000
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.00001,
+        "stop": 0.005
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "unknown",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "d15",
+            "d20"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a20",
+          "b": "T-30",
+          "color": "black"
+        },
+        {
+          "id": "j3",
+          "a": "T-25",
+          "b": "T-26",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": true,
+      "complete": true,
+      "placed": 3,
+      "total": 3,
+      "issues": []
+    }
+  },
+  {
+    "name": "rlc R1 and L1 crossed",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RLC ringing",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 1,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "n1"
+          ],
+          "resistance": 2
+        },
+        {
+          "type": "inductor",
+          "id": "L1",
+          "nodes": [
+            "n1",
+            "out"
+          ],
+          "inductance": 0.001
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.000001,
+        "stop": 0.002
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c20"
+          ]
+        },
+        {
+          "id": "L1",
+          "holes": [
+            "d14",
+            "d15"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "e20",
+            "e25"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "a10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a25",
+          "b": "T-20",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 4,
+      "total": 4,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "short",
+          "refs": [
+            "n1",
+            "out",
+            "C1.1",
+            "R1.2"
+          ],
+          "holes": [
+            "c20",
+            "e20"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "n1",
+            "L1.1",
+            "R1.2"
+          ],
+          "holes": [
+            "c20",
+            "d14"
+          ]
+        },
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "out",
+            "C1.1",
+            "L1.2"
+          ],
+          "holes": [
+            "d15",
+            "e20"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rlc supply across centre channel",
+    "circuit": {
+      "schema_version": "1.0",
+      "name": "RLC ringing",
+      "components": [
+        {
+          "type": "vsource",
+          "id": "V1",
+          "nodes": [
+            "in",
+            "0"
+          ],
+          "pulse": {
+            "v1": 0,
+            "v2": 1,
+            "delay": 0,
+            "rise": 1e-9,
+            "fall": 1e-9,
+            "width": 1,
+            "period": 2
+          }
+        },
+        {
+          "type": "resistor",
+          "id": "R1",
+          "nodes": [
+            "in",
+            "n1"
+          ],
+          "resistance": 2
+        },
+        {
+          "type": "inductor",
+          "id": "L1",
+          "nodes": [
+            "n1",
+            "out"
+          ],
+          "inductance": 0.001
+        },
+        {
+          "type": "capacitor",
+          "id": "C1",
+          "nodes": [
+            "out",
+            "0"
+          ],
+          "capacitance": 0.000001
+        }
+      ],
+      "analysis": {
+        "type": "tran",
+        "step": 0.000001,
+        "stop": 0.002
+      }
+    },
+    "breadboard": {
+      "board": "bb830",
+      "rails": "continuous",
+      "parts": [
+        {
+          "id": "V1",
+          "holes": [
+            "T+1",
+            "T-1"
+          ]
+        },
+        {
+          "id": "R1",
+          "holes": [
+            "c10",
+            "c14"
+          ]
+        },
+        {
+          "id": "L1",
+          "holes": [
+            "d14",
+            "d20"
+          ]
+        },
+        {
+          "id": "C1",
+          "holes": [
+            "e20",
+            "e25"
+          ]
+        }
+      ],
+      "wires": [
+        {
+          "id": "j1",
+          "a": "T+5",
+          "b": "f10",
+          "color": "red"
+        },
+        {
+          "id": "j2",
+          "a": "a25",
+          "b": "T-20",
+          "color": "black"
+        }
+      ]
+    },
+    "expected": {
+      "match": false,
+      "complete": true,
+      "placed": 4,
+      "total": 4,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "open",
+          "refs": [
+            "in",
+            "R1.1",
+            "V1.1"
+          ],
+          "holes": [
+            "T+1",
+            "c10"
+          ]
+        }
+      ]
+    }
+  }
+]

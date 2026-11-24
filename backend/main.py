@@ -3,12 +3,12 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from backend import spice
+from backend import breadboard, spice
 from backend.jobs import JobQueue, QueueFull
 from backend.netlist import Circuit, erc, to_spice
 from backend.projects import Conflict, InvalidSchematic, NotFound, ProjectStore
 
-app = FastAPI(title="CircuitForge POC", version="0.3.0")
+app = FastAPI(title="CircuitForge POC", version="0.4.0")
 queue = JobQueue(workers=2, max_pending=50)
 _store: ProjectStore | None = None
 
@@ -85,6 +85,24 @@ def get_traces(job_id: str):
     if job.result["analysis"] != "tran":
         raise HTTPException(409, "op analysis has no traces; see 'values' on the simulation")
     return {"id": job.id, "traces": job.result["traces"]}
+
+
+# ---------------------------------------------------------------- breadboard
+
+class BreadboardCheck(BaseModel):
+    circuit: Circuit
+    breadboard: breadboard.Breadboard
+
+
+@app.get("/breadboard/boards")
+def list_boards():
+    return breadboard.BOARDS
+
+
+@app.post("/breadboard/compare")
+def compare_breadboard(req: BreadboardCheck):
+    """Physical connectivity of the breadboard vs the circuit's nets (match = every part placed, no issues)."""
+    return breadboard.compare_circuit(req.circuit, req.breadboard).as_dict()
 
 
 # ---------------------------------------------------------------- projects
