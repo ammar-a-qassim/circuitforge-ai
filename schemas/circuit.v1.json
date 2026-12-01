@@ -45,6 +45,103 @@
       "title": "Capacitor",
       "type": "object"
     },
+    "CatalogPart": {
+      "additionalProperties": false,
+      "description": "Any other part from schemas/parts.v1.json: nodes follow the catalog pin order,\nparams are checked against the catalog (defaults filled in).",
+      "properties": {
+        "type": {
+          "enum": [
+            "arduino_nano",
+            "atmega328p",
+            "attiny85",
+            "battery",
+            "buzzer",
+            "cap_elec",
+            "crystal",
+            "dht11",
+            "diode",
+            "esp32_devkit",
+            "fuse",
+            "hc05",
+            "hc595",
+            "hc_sr04",
+            "ir_receiver",
+            "joystick",
+            "l293d",
+            "lamp",
+            "lcd_i2c",
+            "ldr",
+            "led",
+            "led_rgb",
+            "lm35",
+            "lm358",
+            "motor",
+            "mpu6050",
+            "ne555",
+            "nmos",
+            "nmos_power",
+            "npn",
+            "oled_i2c",
+            "pir",
+            "pnp",
+            "potentiometer",
+            "pushbutton",
+            "regulator",
+            "relay_module",
+            "rotary_encoder",
+            "rpi_pico",
+            "schottky",
+            "servo",
+            "seven_segment",
+            "slide_switch",
+            "sound_sensor",
+            "speaker",
+            "thermistor",
+            "zener"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "pattern": "^[A-Za-z0-9_]{1,32}$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "params": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,31}$": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "nodes"
+      ],
+      "title": "CatalogPart",
+      "type": "object"
+    },
     "CurrentProbe": {
       "additionalProperties": false,
       "description": "Branch current through a vsource or inductor (SPICE sign convention:\npositive = flowing into the first node, through the element, out the second).",
@@ -413,16 +510,6 @@
     },
     "components": {
       "items": {
-        "discriminator": {
-          "mapping": {
-            "capacitor": "#/$defs/Capacitor",
-            "inductor": "#/$defs/Inductor",
-            "isource": "#/$defs/ISource",
-            "resistor": "#/$defs/Resistor",
-            "vsource": "#/$defs/VSource"
-          },
-          "propertyName": "type"
-        },
         "oneOf": [
           {
             "$ref": "#/$defs/Resistor"
@@ -438,6 +525,9 @@
           },
           {
             "$ref": "#/$defs/ISource"
+          },
+          {
+            "$ref": "#/$defs/CatalogPart"
           }
         ]
       },

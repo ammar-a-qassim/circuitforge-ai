@@ -9,7 +9,9 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Annotated, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, field_validator, model_validator
+
+from backend import parts as catalog
 
 SCHEMA_VERSION = "1.0"
 GROUND = "0"
@@ -30,7 +32,10 @@ class _Strict(BaseModel):
 
 
 def _norm_node(n: str) -> str:
-    """SPICE node names are case-insensitive; 'gnd' is an alias of ground '0'."""
+    """SPICE node names are case-insensitive; 'gnd' is an alias of ground '0'.
+    '__' is reserved for nodes inside catalog parts (backend/parts.py)."""
+    if "__" in n:
+        raise ValueError("node names may not contain '__' (reserved)")
     n = n.lower()
     return GROUND if n in GROUND_ALIASES else n
 
@@ -86,8 +91,37 @@ class ISource(_TwoTerminal):
     pulse: Pulse | None = None
 
 
-Component = Annotated[Union[Resistor, Capacitor, Inductor, VSource, ISource],
-                      Field(discriminator="type")]
+ParamName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
+
+
+class CatalogPart(_Strict):
+    """Any other part from schemas/parts.v1.json: nodes follow the catalog pin order,
+    params are checked against the catalog (defaults filled in)."""
+    type: Literal[catalog.EXTRA]  # type: ignore[valid-type]
+    id: Id
+    nodes: list[Node] = Field(min_length=1, max_length=64)
+    params: dict[ParamName, Union[float, str]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check(self):
+        pins = catalog.spec(self.type)["pins"]
+        if len(self.nodes) != len(pins):
+            raise ValueError(f"{self.type} {self.id} has {len(pins)} pins ({', '.join(pins)}), "
+                             f"got {len(self.nodes)} nodes")
+        self.nodes = [_norm_node(n) for n in self.nodes]
+        self.params = catalog.validate_params(self.type, self.params)
+        return self
+
+
+def _component_tag(v) -> str:
+    t = v.get("type") if isinstance(v, dict) else getattr(v, "type", None)
+    return t if t in catalog.CORE else "part"
+
+
+Component = Annotated[Union[Annotated[Resistor, Tag("resistor")], Annotated[Capacitor, Tag("capacitor")],
+                            Annotated[Inductor, Tag("inductor")], Annotated[VSource, Tag("vsource")],
+                            Annotated[ISource, Tag("isource")], Annotated[CatalogPart, Tag("part")]],
+                      Discriminator(_component_tag)]
 
 
 class OpAnalysis(_Strict):
@@ -162,11 +196,20 @@ class Circuit(_Strict):
     def nodes(self) -> set[str]:
         return {n for c in self.components for n in c.nodes}
 
+    def unused_pin_nodes(self) -> set[str]:
+        """Nodes that are only an unconnected pin of a part where that is normal (MCU, IC, module)."""
+        count: dict[str, int] = defaultdict(int)
+        for c in self.components:
+            for n in c.nodes:
+                count[n] += 1
+        return {n for c in self.components if catalog.nc_ok(c.type) for n in c.nodes if count[n] == 1}
+
     def resolved_probes(self) -> list[Probe]:
         """Explicit probes, or by default every non-ground node voltage + every vsource current."""
         if self.probes:
             return list(self.probes)
-        out: list[Probe] = [VoltageProbe(kind="v", node=n) for n in sorted(self.nodes() - {GROUND})]
+        nodes = self.nodes() - {GROUND} - self.unused_pin_nodes()
+        out: list[Probe] = [VoltageProbe(kind="v", node=n) for n in sorted(nodes)]
         out += [CurrentProbe(kind="i", component=c.id) for c in self.components if c.type == "vsource"]
         return out
 
@@ -192,25 +235,37 @@ def erc(circuit: Circuit) -> list[Issue]:
         issues.append(Issue(severity="error", code="no_ground",
                             message="circuit has no ground node ('0' or 'gnd')"))
 
+    by_id = {c.id: c for c in circuit.components}
     for n, comps in sorted(terminals.items()):
         if len(comps) < 2:
+            c = by_id[comps[0]]
+            if catalog.nc_ok(c.type):
+                continue  # unused pin of an MCU / IC / module: normal
+            if len(c.nodes) > 2:
+                issues.append(Issue(severity="warning", code="unconnected_pin", refs=[n, *comps],
+                                    message=f"a pin of {comps[0]} is not connected (node {n!r})"))
+                continue
             issues.append(Issue(severity="error", code="open_net", refs=[n, *comps],
                                 message=f"node {n!r} connects to only one terminal ({comps[0]}): open/floating net"))
 
     for c in circuit.components:
-        if c.nodes[0] == c.nodes[1]:
-            if c.type == "vsource":
+        if len(c.nodes) == 2 and c.nodes[0] == c.nodes[1]:
+            if c.type in ("vsource", "battery"):
                 issues.append(Issue(severity="error", code="shorted_source", refs=[c.id],
                                     message=f"voltage source {c.id} has both terminals on node {c.nodes[0]!r}"))
             else:
                 issues.append(Issue(severity="warning", code="shorted_component", refs=[c.id],
                                     message=f"{c.id} has both terminals on node {c.nodes[0]!r} and has no effect"))
+        if catalog.is_stub(c.type):
+            issues.append(Issue(severity="warning", code="not_simulated", refs=[c.id],
+                                message=f"{c.id} ({catalog.spec(c.type)['title']}) is not simulated functionally: "
+                                        "its supply draws a fixed load and its other pins are high-impedance"))
 
     # DC path to ground: capacitors and current sources do not conduct DC.
     adj: dict[str, set[str]] = defaultdict(set)
     for c in circuit.components:
-        if c.type in ("resistor", "inductor", "vsource"):
-            a, b = c.nodes
+        for i, j in catalog.dc_pairs(c.type):
+            a, b = c.nodes[i], c.nodes[j]
             adj[a].add(b)
             adj[b].add(a)
     reach, stack = {GROUND}, [GROUND]
@@ -219,9 +274,19 @@ def erc(circuit: Circuit) -> list[Issue]:
             reach.add(m)
             stack.append(m)
     if GROUND in terminals:
+        unused = circuit.unused_pin_nodes()
+        floating_parts: list[str] = []
         for n in sorted(set(terminals) - reach):
+            if n in unused:  # report the part once instead of each of its unused pins
+                pid = terminals[n][0]
+                if pid not in floating_parts:
+                    floating_parts.append(pid)
+                continue
             issues.append(Issue(severity="error", code="no_dc_path", refs=[n],
                                 message=f"node {n!r} has no DC path to ground (only capacitors/current sources)"))
+        for pid in floating_parts:
+            issues.append(Issue(severity="error", code="no_dc_path", refs=[pid],
+                                message=f"{pid} is not connected to ground: connect its GND pin"))
 
     # Loops made only of voltage sources and inductors short a source at DC.
     parent: dict[str, str] = {}
@@ -284,7 +349,13 @@ def probe_label(p: Probe) -> str:
 def to_spice(circuit: Circuit, output_file: str = "out.txt") -> str:
     by_id = {c.id.lower(): c for c in circuit.components}
     lines = [f"* CircuitForge circuit schema {circuit.schema_version}"]
+    models: set[str] = set()
     for c in circuit.components:
+        if c.type not in catalog.CORE:
+            part_lines, part_models = catalog.emit(c.type, c.id, c.nodes, c.params, _f)
+            lines += part_lines
+            models |= part_models
+            continue
         a, b = c.nodes
         if c.type == "resistor":
             val = _f(c.resistance)
@@ -302,6 +373,8 @@ def to_spice(circuit: Circuit, output_file: str = "out.txt") -> str:
             vecs.append(f"v({p.node})")
         else:
             vecs.append(f"i({spice_name(by_id[p.component.lower()])})")
+
+    lines += [f".model {m} {catalog.MODELS[m]}" for m in sorted(models)]
 
     an = circuit.analysis
     cmd = "op" if an.type == "op" else f"tran {_f(an.step)} {_f(an.stop)} 0 {_f(an.step)}"

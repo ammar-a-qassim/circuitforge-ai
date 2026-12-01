@@ -12,17 +12,22 @@
 //    when the user does not know (rails: "unknown") the result is computed both ways and an
 //    `ambiguous_rail` issue asks for confirmation whenever the answer depends on it
 //  - wire colours are visual only and never affect connectivity
-//  - two-terminal R/L/C may be inserted either way round; sources are polar
+//  - two-pin non-polar parts (R, C, L, button, …) may be inserted either way round; sources,
+//    diodes, LEDs and electrolytics are polar; multi-pin parts have a fixed pinout
+//  - a pin with several legs (a tactile button's leg pairs, the two GND pins of a Nano) joins
+//    the strips those legs are in, just like a jumper inside the part
 
 import spec from "../../schemas/breadboards.v1.json";
 import type { CircuitV1 } from "./model";
+import { BbRot, CATALOG, footprintOffsets, isSwappable, leadPins, rotOffset } from "./parts";
 
 export type BoardId = "bb830" | "bb400" | "bb170";
 export type RailMode = "continuous" | "split" | "unknown";
 export const WIRE_COLORS = ["red", "black", "blue", "yellow", "green", "orange", "white"] as const;
 export type WireColor = (typeof WIRE_COLORS)[number];
 
-export interface BbPart { id: string; holes: [string, string] }
+/** holes[i] = hole of physical lead i (catalog footprint order) */
+export interface BbPart { id: string; holes: string[] }
 export interface BbWire { id: string; a: string; b: string; color: WireColor }
 export interface BreadboardDoc { board: BoardId; rails: RailMode; parts: BbPart[]; wires: BbWire[] }
 
@@ -70,6 +75,41 @@ export function boardHoles(board: BoardId, split: boolean): Map<string, Hole> {
   return holes;
 }
 
+const posCache = new Map<string, Map<string, string>>();
+/** hole id at a position (in pitches), if there is one */
+export function holeAtPos(board: BoardId, x: number, y: number): string | undefined {
+  let m = posCache.get(board);
+  if (!m) {
+    m = new Map([...boardHoles(board, false).values()].map((h) => [`${h.x}|${h.y}`, h.id]));
+    posCache.set(board, m);
+  }
+  return m.get(`${x}|${y}`);
+}
+
+/** Holes a rigid part occupies with lead 1 in `anchor`, turned by `rot`; null if a lead falls off the board. */
+export function footprintHoles(board: BoardId, kind: string, anchor: string, rot: BbRot): string[] | null {
+  const offs = footprintOffsets(kind);
+  const a = boardHoles(board, false).get(anchor);
+  if (!offs || !a) return null;
+  const out: string[] = [];
+  for (const o of offs) {
+    const [dx, dy] = rotOffset(o, rot);
+    const h = holeAtPos(board, a.x + dx, a.y + dy);
+    if (!h) return null;
+    out.push(h);
+  }
+  return out;
+}
+
+/** Rotation at which a rigid part's holes match its footprint (null if the legs are bent). */
+export function detectRot(board: BoardId, kind: string, holes: string[]): BbRot | null {
+  for (const r of [0, 90, 180, 270] as BbRot[]) {
+    const f = footprintHoles(board, kind, holes[0], r);
+    if (f && f.length === holes.length && f.every((h, i) => h === holes[i])) return r;
+  }
+  return null;
+}
+
 /** Holes per column used to draw the board outline. */
 export const boardSize = (board: BoardId) => ({ columns: BOARDS[board].columns, hasRails: BOARDS[board].rails.length > 0 });
 
@@ -94,14 +134,33 @@ export interface BbConnectivity {
   nodeOf: (hole: string) => string | undefined;
 }
 
-/** Physical connectivity: strips, joined by jumper wires. Component leads do not join nodes. */
-export function connectivity(bb: BreadboardDoc, split: boolean): BbConnectivity {
+/** Groups of holes joined inside a part: the legs of one pin (only for correctly placed parts). */
+export function internalGroups(sch: SchPart[], bb: BreadboardDoc, split: boolean): string[][] {
+  const holes = boardHoles(bb.board, split);
+  const byId = new Map(sch.map((p) => [p.id, p]));
+  const groups: string[][] = [];
+  for (const bp of bb.parts) {
+    const sp = byId.get(bp.id);
+    if (!sp || bp.holes.length !== sp.leadPins.length || !bp.holes.every((h) => holes.has(h))) continue;
+    sp.nets.forEach((_, pin) => {
+      const g = bp.holes.filter((_, l) => sp.leadPins[l] === pin);
+      if (g.length > 1) groups.push(g);
+    });
+  }
+  return groups;
+}
+
+/** Physical connectivity: strips, joined by jumper wires and by multi-leg pins inside parts.
+ * Different pins of a part never join nodes. */
+export function connectivity(bb: BreadboardDoc, split: boolean, sch: SchPart[] = []): BbConnectivity {
   const holes = boardHoles(bb.board, split);
   const dsu = new DSU();
-  for (const w of bb.wires) {
-    const a = holes.get(w.a), b = holes.get(w.b);
+  const join = (ha: string, hb: string) => {
+    const a = holes.get(ha), b = holes.get(hb);
     if (a && b) dsu.union(a.strip, b.strip);
-  }
+  };
+  for (const w of bb.wires) join(w.a, w.b);
+  for (const g of internalGroups(sch, bb, split)) for (const h of g.slice(1)) join(g[0], h);
   return { holes, nodeOf: (h) => { const x = holes.get(h); return x ? dsu.find(x.strip) : undefined; } };
 }
 
@@ -114,13 +173,26 @@ export function holesOnNode(conn: BbConnectivity, hole: string): string[] {
 
 // ------------------------------------------------------------ comparison
 
-export interface SchPart { id: string; polar: boolean; nets: [string, string] }
+export interface SchPart {
+  id: string;
+  kind: string;
+  /** two-pin part whose pins are distinct (+/−, A/K): checked for being reversed */
+  polar: boolean;
+  /** two-pin non-polar part: either orientation is right */
+  swappable: boolean;
+  /** net of each schematic pin */
+  nets: string[];
+  /** physical lead -> pin index */
+  leadPins: number[];
+}
 
 /** Schematic side of the comparison, from the canonical Circuit JSON. */
 export function partsFromCircuit(c: CircuitV1): SchPart[] {
   return c.components.map((comp) => {
-    const nodes = (comp.nodes as string[]).map((n) => { const l = n.toLowerCase(); return l === "gnd" ? "0" : l; });
-    return { id: comp.id as string, polar: comp.type === "vsource" || comp.type === "isource", nets: [nodes[0], nodes[1]] };
+    const kind = comp.type as string;
+    const nets = (comp.nodes as string[]).map((n) => { const l = n.toLowerCase(); return l === "gnd" ? "0" : l; });
+    return { id: comp.id as string, kind, polar: nets.length === 2 && !!CATALOG[kind]?.polar,
+             swappable: isSwappable(kind), nets, leadPins: leadPins(kind) };
   });
 }
 
@@ -138,7 +210,8 @@ export interface BbResult {
   railModel: "continuous" | "split" | "either";
 }
 
-const CODE_ORDER = ["ambiguous_rail", "bad_hole", "hole_conflict", "extra_part", "reversed", "shorted_part", "short", "open", "unplaced"];
+export const CODE_ORDER = ["ambiguous_rail", "bad_hole", "hole_conflict", "extra_part", "lead_count", "reversed",
+  "shorted_part", "short", "open", "unplaced"];
 const sortStr = (a: string[]) => [...a].sort();
 const q = (n: string) => `"${n}"`;
 const issueKey = (i: BbIssue) => `${i.code}|${i.refs.join(",")}|${i.holes.join(",")}`;
@@ -151,7 +224,7 @@ function sortIssues(issues: BbIssue[]): BbIssue[] {
 }
 
 function compareOnce(sch: SchPart[], bb: BreadboardDoc, split: boolean): BbResult {
-  const conn = connectivity(bb, split);
+  const conn = connectivity(bb, split, sch);
   const { holes } = conn;
   const title = BOARDS[bb.board].title;
   const issues: BbIssue[] = [];
@@ -167,13 +240,19 @@ function compareOnce(sch: SchPart[], bb: BreadboardDoc, split: boolean): BbResul
 
   const placedIds = new Set<string>();
   for (const p of bb.parts) {
-    if (!byId.has(p.id)) {
+    const sp = byId.get(p.id);
+    if (!sp) {
       issues.push({ severity: "error", code: "extra_part", refs: [p.id], holes: sortStr(p.holes),
         message: `${p.id} is on the breadboard but not in the schematic` });
     }
     const ok = badHoles(p.id, p.holes);
     p.holes.forEach((h, i) => { if (holes.has(h)) occupy(h, `${p.id}.${i + 1}`); });
-    if (ok && byId.has(p.id)) placedIds.add(p.id);
+    if (sp && p.holes.length !== sp.leadPins.length) {
+      issues.push({ severity: "error", code: "lead_count", refs: [p.id], holes: sortStr(p.holes),
+        message: `${p.id} has ${sp.leadPins.length} leads but the breadboard gives it ${p.holes.length} holes; place it again` });
+      continue;
+    }
+    if (ok && sp) placedIds.add(p.id);
   }
   for (const w of bb.wires) {
     badHoles(w.id, [w.a, w.b]);
@@ -190,10 +269,12 @@ function compareOnce(sch: SchPart[], bb: BreadboardDoc, split: boolean): BbResul
       message: `${p.id} is not on the breadboard yet` });
   }
   const bbHoles = new Map(bb.parts.map((p) => [p.id, p.holes]));
-  const nodeOfLead = (id: string, i: number) => conn.nodeOf(bbHoles.get(id)![i])!;
+  /** hole of (the first leg of) schematic pin `pin`, with swappable parts turned round when s = 1 */
+  const pinHole = (p: SchPart, pin: number, s: 0 | 1) => bbHoles.get(p.id)![p.leadPins.indexOf(p.swappable ? pin ^ s : pin)];
+  const pinNode = (p: SchPart, pin: number, s: 0 | 1) => conn.nodeOf(pinHole(p, pin, s))!;
 
-  // Orientation of non-polar parts: propagate a net -> breadboard-node map outward from
-  // polar parts (or from both orientations of a seed part), choosing for each part the
+  // Orientation of swappable parts: propagate a net -> breadboard-node map outward from
+  // fixed parts (or from both orientations of a seed part), choosing for each part the
   // orientation that agrees with what is already mapped.
   const swap = new Map<string, 0 | 1>();
   const partsOnNet = new Map<string, SchPart[]>();
@@ -204,26 +285,26 @@ function compareOnce(sch: SchPart[], bb: BreadboardDoc, split: boolean): BbResul
     const sw = new Map<string, 0 | 1>();
     const assign = (p: SchPart, s: 0 | 1) => {
       sw.set(p.id, s);
-      p.nets.forEach((n, i) => { if (!phi.has(n)) phi.set(n, nodeOfLead(p.id, i ^ s)); });
+      p.nets.forEach((n, i) => { if (!phi.has(n)) phi.set(n, pinNode(p, i, s)); });
     };
-    for (const p of comp) if (p.polar) assign(p, 0);
+    for (const p of comp) if (!p.swappable) assign(p, 0);
     for (;;) {
       const todo = comp.filter((p) => !sw.has(p.id));
       if (!todo.length) break;
       const p = todo.find((x) => x.nets.some((n) => phi.has(n)));
       if (!p) { assign(todo[0], seedSwap); continue; }
-      const score = (s: 0 | 1) => p.nets.reduce((acc, n, i) => acc + (phi.get(n) === nodeOfLead(p.id, i ^ s) ? 1 : 0), 0);
+      const score = (s: 0 | 1) => p.nets.reduce((acc, n, i) => acc + (phi.get(n) === pinNode(p, i, s) ? 1 : 0), 0);
       assign(p, score(1) > score(0) ? 1 : 0);
     }
     // cost = 0 iff this component's pin partition matches exactly
     const netNodes = new Map<string, Set<string>>(), nodeNets = new Map<string, Set<string>>();
     for (const p of comp) p.nets.forEach((n, i) => {
-      const node = nodeOfLead(p.id, i ^ sw.get(p.id)!);
+      const node = pinNode(p, i, sw.get(p.id)!);
       netNodes.set(n, (netNodes.get(n) ?? new Set()).add(node));
       nodeNets.set(node, (nodeNets.get(node) ?? new Set()).add(n));
     });
     let cost = 0;
-    for (const s of [...netNodes.values(), ...nodeNets.values()]) cost += s.size - 1;
+    for (const st of [...netNodes.values(), ...nodeNets.values()]) cost += st.size - 1;
     return { sw, cost };
   };
 
@@ -238,7 +319,7 @@ function compareOnce(sch: SchPart[], bb: BreadboardDoc, split: boolean): BbResul
       for (const n of p.nets) for (const o of partsOnNet.get(n) ?? []) if (!done.has(o.id)) { done.add(o.id); stack.push(o); }
     }
     comp.sort((a, b) => (a.id < b.id ? -1 : 1));
-    const runs = comp.some((p) => p.polar) ? [runComponent(comp, 0)] : [runComponent(comp, 0), runComponent(comp, 1)];
+    const runs = comp.some((p) => !p.swappable) ? [runComponent(comp, 0)] : [runComponent(comp, 0), runComponent(comp, 1)];
     const best = runs.reduce((m, r) => (r.cost < m.cost ? r : m));
     for (const [k, v] of best.sw) swap.set(k, v);
   }
@@ -248,25 +329,27 @@ function compareOnce(sch: SchPart[], bb: BreadboardDoc, split: boolean): BbResul
   const pins: Pin[] = [];
   const pinHoles: Record<string, string> = {};
   for (const p of placed) p.nets.forEach((net, i) => {
-    const lead = i ^ swap.get(p.id)!;
-    const hole = bbHoles.get(p.id)![lead];
+    const hole = pinHole(p, i, swap.get(p.id)!);
     pinHoles[`${p.id}.${i + 1}`] = hole;
     pins.push({ ref: `${p.id}.${i + 1}`, part: p, i, net, hole, node: conn.nodeOf(hole)! });
   });
 
   for (const p of placed) {
-    const [n0, n1] = [nodeOfLead(p.id, 0), nodeOfLead(p.id, 1)];
+    if (p.nets.length !== 2) continue; // multi-pin parts: wrong strips show up as short / open
+    const hs = bbHoles.get(p.id)!;
+    const [n0, n1] = [pinNode(p, 0, 0), pinNode(p, 1, 0)];
     if (n0 === n1 && p.nets[0] !== p.nets[1]) {
-      issues.push({ severity: "error", code: "shorted_part", refs: [p.id], holes: sortStr(bbHoles.get(p.id)!),
-        message: `both leads of ${p.id} (${bbHoles.get(p.id)!.join(", ")}) are in connected holes, so it is shorted out; put its leads in different strips` });
+      issues.push({ severity: "error", code: "shorted_part", refs: [p.id], holes: sortStr(hs),
+        message: `both leads of ${p.id} (${hs.join(", ")}) are in connected holes, so it is shorted out; put its leads in different strips` });
     }
     if (p.polar && n0 !== n1) {
       // reversed: each lead sits on the node where the *other* pin's net is
       const others = (net: string) => new Set(pins.filter((x) => x.part !== p && x.net === net).map((x) => x.node));
       const o0 = others(p.nets[0]), o1 = others(p.nets[1]);
       if (o0.size && o1.size && o0.has(n1) && !o0.has(n0) && o1.has(n0) && !o1.has(n1)) {
-        issues.push({ severity: "error", code: "reversed", refs: [p.id], holes: sortStr(bbHoles.get(p.id)!),
-          message: `${p.id} is inserted the wrong way round: its + lead (${bbHoles.get(p.id)![0]}) must go where its − lead is` });
+        const names = CATALOG[p.kind]?.pins ?? ["+", "−"];
+        issues.push({ severity: "error", code: "reversed", refs: [p.id], holes: sortStr(hs),
+          message: `${p.id} is inserted the wrong way round: its ${names[0]} lead (${pinHole(p, 0, 0)}) must go where its ${names[1]} lead is` });
       }
     }
   }
@@ -343,7 +426,8 @@ export function parseBreadboard(d: any): BreadboardDoc {
   if (d.parts.length > 500 || d.wires.length > 2000) throw new Error("breadboard too large");
   const ids = new Set<string>();
   for (const p of d.parts) {
-    if (typeof p?.id !== "string" || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every((h: unknown) => typeof h === "string" && HOLE_RE.test(h)))
+    if (typeof p?.id !== "string" || !Array.isArray(p.holes) || p.holes.length < 2 || p.holes.length > 64
+        || !p.holes.every((h: unknown) => typeof h === "string" && HOLE_RE.test(h)))
       throw new Error(`breadboard: invalid part ${JSON.stringify(p)?.slice(0, 80)}`);
     if (ids.has(p.id)) throw new Error(`breadboard: part ${p.id} placed twice`);
     ids.add(p.id);
@@ -356,7 +440,7 @@ export function parseBreadboard(d: any): BreadboardDoc {
     wids.add(w.id);
   }
   return { board: d.board, rails: d.rails,
-           parts: d.parts.map((p: BbPart) => ({ id: p.id, holes: [p.holes[0], p.holes[1]] })),
+           parts: d.parts.map((p: BbPart) => ({ id: p.id, holes: [...p.holes] })),
            wires: d.wires.map((w: BbWire) => ({ id: w.id, a: w.a, b: w.b, color: w.color })) };
 }
 

@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend import parts as catalog
 from backend.netlist import Circuit
 
 SPEC = json.loads((Path(__file__).resolve().parent.parent / "schemas" / "breadboards.v1.json").read_text())
@@ -33,7 +34,7 @@ class _Strict(BaseModel):
 
 class BbPart(_Strict):
     id: Annotated[str, Field(min_length=1, max_length=32)]
-    holes: tuple[Hole, Hole]
+    holes: list[Hole] = Field(min_length=2, max_length=64)  # one per physical lead, catalog footprint order
 
 
 class BbWire(_Strict):
@@ -100,13 +101,38 @@ class _DSU:
 @dataclass
 class SchPart:
     id: str
-    polar: bool
-    nets: tuple[str, str]
+    kind: str
+    polar: bool          # two distinct pins (+/−, A/K): checked for being reversed
+    swappable: bool      # two-pin non-polar: either orientation is right
+    nets: tuple[str, ...]
+    lead_pins: tuple[int, ...]  # physical lead -> pin index
 
 
 def parts_from_circuit(c: Circuit) -> list[SchPart]:
     """Node names are already normalised by the Circuit model (lowercase, gnd -> 0)."""
-    return [SchPart(x.id, x.type in ("vsource", "isource"), (x.nodes[0], x.nodes[1])) for x in c.components]
+    out = []
+    for x in c.components:
+        s = catalog.spec(x.type)
+        two = len(s["pins"]) == 2
+        out.append(SchPart(x.id, x.type, two and s["polar"], two and not s["polar"], tuple(x.nodes),
+                           tuple(s.get("lead_pins", range(len(s["pins"]))))))
+    return out
+
+
+def internal_groups(sch: list[SchPart], bb: Breadboard, split: bool) -> list[list[str]]:
+    """Holes joined inside a part: the legs of one pin (only for correctly placed parts)."""
+    holes = board_holes(bb.board, split)
+    by_id = {p.id: p for p in sch}
+    groups = []
+    for bp in bb.parts:
+        sp = by_id.get(bp.id)
+        if sp is None or len(bp.holes) != len(sp.lead_pins) or any(h not in holes for h in bp.holes):
+            continue
+        for pin in range(len(sp.nets)):
+            g = [h for h, lp in zip(bp.holes, sp.lead_pins) if lp == pin]
+            if len(g) > 1:
+                groups.append(g)
+    return groups
 
 
 @dataclass
@@ -137,8 +163,8 @@ class Result:
                 "rail_model": self.rail_model}
 
 
-CODE_ORDER = ["ambiguous_rail", "bad_hole", "hole_conflict", "extra_part", "reversed", "shorted_part",
-              "short", "open", "unplaced"]
+CODE_ORDER = ["ambiguous_rail", "bad_hole", "hole_conflict", "extra_part", "lead_count", "reversed",
+              "shorted_part", "short", "open", "unplaced"]
 
 
 def _sort_issues(issues: list[Issue]) -> list[Issue]:
@@ -152,6 +178,9 @@ def _compare_once(sch: list[SchPart], bb: Breadboard, split: bool) -> Result:
     for w in bb.wires:
         if w.a in holes and w.b in holes:
             dsu.union(holes[w.a][0], holes[w.b][0])
+    for g in internal_groups(sch, bb, split):
+        for h in g[1:]:
+            dsu.union(holes[g[0]][0], holes[h][0])
 
     def node_of(h: str) -> str:
         return dsu.find(holes[h][0])
@@ -170,14 +199,20 @@ def _compare_once(sch: list[SchPart], bb: Breadboard, split: bool) -> Result:
 
     placed_ids: set[str] = set()
     for p in bb.parts:
-        if p.id not in by_id:
+        sp = by_id.get(p.id)
+        if sp is None:
             issues.append(Issue("error", "extra_part", f"{p.id} is on the breadboard but not in the schematic",
                                 [p.id], sorted(p.holes)))
         ok = check_holes(p.id, p.holes)
         for i, h in enumerate(p.holes):
             if h in holes:
                 occupants.setdefault(h, []).append(f"{p.id}.{i + 1}")
-        if ok and p.id in by_id:
+        if sp is not None and len(p.holes) != len(sp.lead_pins):
+            issues.append(Issue("error", "lead_count",
+                                f"{p.id} has {len(sp.lead_pins)} leads but the breadboard gives it {len(p.holes)} "
+                                f"holes; place it again", [p.id], sorted(p.holes)))
+            continue
+        if ok and sp is not None:
             placed_ids.add(p.id)
     for w in bb.wires:
         check_holes(w.id, (w.a, w.b))
@@ -197,8 +232,12 @@ def _compare_once(sch: list[SchPart], bb: Breadboard, split: bool) -> Result:
     placed = sorted((p for p in sch if p.id in placed_ids), key=lambda p: p.id)
     bb_holes = {p.id: p.holes for p in bb.parts}
 
-    def lead_node(pid: str, i: int) -> str:
-        return node_of(bb_holes[pid][i])
+    def pin_hole(p: SchPart, pin: int, s: int) -> str:
+        """hole of (the first leg of) a pin; swappable parts turned round when s = 1"""
+        return bb_holes[p.id][p.lead_pins.index(pin ^ s if p.swappable else pin)]
+
+    def pin_node(p: SchPart, pin: int, s: int) -> str:
+        return node_of(pin_hole(p, pin, s))
 
     # orientation of non-polar parts (see breadboard.ts for the reasoning)
     parts_on_net: dict[str, list[SchPart]] = {}
@@ -213,10 +252,10 @@ def _compare_once(sch: list[SchPart], bb: Breadboard, split: bool) -> Result:
         def assign(p: SchPart, s: int):
             sw[p.id] = s
             for i, n in enumerate(p.nets):
-                phi.setdefault(n, lead_node(p.id, i ^ s))
+                phi.setdefault(n, pin_node(p, i, s))
 
         for p in comp:
-            if p.polar:
+            if not p.swappable:
                 assign(p, 0)
         while True:
             todo = [p for p in comp if p.id not in sw]
@@ -228,14 +267,14 @@ def _compare_once(sch: list[SchPart], bb: Breadboard, split: bool) -> Result:
                 continue
 
             def score(s: int) -> int:
-                return sum(1 for i, n in enumerate(p.nets) if phi.get(n) == lead_node(p.id, i ^ s))
+                return sum(1 for i, n in enumerate(p.nets) if phi.get(n) == pin_node(p, i, s))
 
             assign(p, 1 if score(1) > score(0) else 0)
         net_nodes: dict[str, set] = {}
         node_nets: dict[str, set] = {}
         for p in comp:
             for i, n in enumerate(p.nets):
-                node = lead_node(p.id, i ^ sw[p.id])
+                node = pin_node(p, i, sw[p.id])
                 net_nodes.setdefault(n, set()).add(node)
                 node_nets.setdefault(node, set()).add(n)
         cost = sum(len(s) - 1 for s in [*net_nodes.values(), *node_nets.values()])
@@ -257,7 +296,7 @@ def _compare_once(sch: list[SchPart], bb: Breadboard, split: bool) -> Result:
                         done.add(o.id)
                         stack.append(o)
         comp.sort(key=lambda p: p.id)
-        runs = [run_component(comp, 0)] if any(p.polar for p in comp) else [run_component(comp, 0), run_component(comp, 1)]
+        runs = [run_component(comp, 0)] if any(not p.swappable for p in comp) else [run_component(comp, 0), run_component(comp, 1)]
         best = runs[0]
         for r in runs[1:]:
             if r[1] < best[1]:
@@ -268,26 +307,29 @@ def _compare_once(sch: list[SchPart], bb: Breadboard, split: bool) -> Result:
     pin_holes: dict[str, str] = {}
     for p in placed:
         for i, net in enumerate(p.nets):
-            hole = bb_holes[p.id][i ^ swap[p.id]]
+            hole = pin_hole(p, i, swap[p.id])
             ref = f"{p.id}.{i + 1}"
             pin_holes[ref] = hole
             pins.append((ref, p, net, hole, node_of(hole)))
 
     for p in placed:
-        n0, n1 = lead_node(p.id, 0), lead_node(p.id, 1)
+        if len(p.nets) != 2:
+            continue  # multi-pin parts: wrong strips show up as short / open
+        n0, n1 = pin_node(p, 0, 0), pin_node(p, 1, 0)
         hs = bb_holes[p.id]
         if n0 == n1 and p.nets[0] != p.nets[1]:
             issues.append(Issue("error", "shorted_part",
-                                f"both leads of {p.id} ({hs[0]}, {hs[1]}) are in connected holes, so it is shorted "
+                                f"both leads of {p.id} ({', '.join(hs)}) are in connected holes, so it is shorted "
                                 f"out; put its leads in different strips", [p.id], sorted(hs)))
         if p.polar and n0 != n1:
             def others(net):
                 return {x[4] for x in pins if x[1] is not p and x[2] == net}
             o0, o1 = others(p.nets[0]), others(p.nets[1])
             if o0 and o1 and n1 in o0 and n0 not in o0 and n0 in o1 and n1 not in o1:
+                names = catalog.spec(p.kind)["pins"]
                 issues.append(Issue("error", "reversed",
-                                    f"{p.id} is inserted the wrong way round: its + lead ({hs[0]}) must go where "
-                                    f"its − lead is", [p.id], sorted(hs)))
+                                    f"{p.id} is inserted the wrong way round: its {names[0]} lead "
+                                    f"({pin_hole(p, 0, 0)}) must go where its {names[1]} lead is", [p.id], sorted(hs)))
 
     for net in sorted({x[2] for x in pins}):
         on_net = [x for x in pins if x[2] == net]

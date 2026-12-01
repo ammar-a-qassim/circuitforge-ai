@@ -3,12 +3,15 @@
 // The schematic view keeps its own coordinates; the netlist is derived from it.
 
 import { BreadboardDoc, bbDivider, bbRC, bbRLC, parseBreadboard } from "./breadboard";
+import { CATALOG, CATALOG_KINDS, Params, defaultParams, isCatalogKind, isCore, symbolGeom } from "./parts";
 
 export const GRID = 20;
 
 export type Pt = { x: number; y: number };
 export type Rot = 0 | 90 | 180 | 270;
-export type ElectricalKind = "resistor" | "capacitor" | "inductor" | "vsource" | "isource";
+/** any part of the catalog (schemas/parts.v1.json): "resistor", "led", "arduino_nano", … */
+export type ElectricalKind = string;
+/** catalog kinds plus the two schematic-only symbols */
 export type Kind = ElectricalKind | "ground" | "label";
 
 export interface Pulse {
@@ -25,6 +28,7 @@ export interface Part {
   dc?: number;             // volts (vsource) or amps (isource)
   pulse?: Pulse | null;
   name?: string;           // net label text
+  params?: Params;         // catalog parts other than the five core kinds (schemas/parts.v1.json)
 }
 
 export interface Wire { id: string; a: Pt; b: Pt }
@@ -48,17 +52,18 @@ export interface SchematicDoc {
   breadboard?: BreadboardDoc;
 }
 
-export const ELECTRICAL: ElectricalKind[] = ["resistor", "capacitor", "inductor", "vsource", "isource"];
-export const isElectrical = (k: Kind): k is ElectricalKind => (ELECTRICAL as Kind[]).includes(k);
+export const ELECTRICAL: ElectricalKind[] = CATALOG_KINDS;
+export const isElectrical = (k: Kind): boolean => isCatalogKind(k);
 
 export const PREFIX: Record<Kind, string> = {
-  resistor: "R", capacitor: "C", inductor: "L", vsource: "V", isource: "I", ground: "GND", label: "NET",
+  ...Object.fromEntries(CATALOG_KINDS.map((k) => [k, CATALOG[k].prefix])), ground: "GND", label: "NET",
 };
 
 export const UNIT: Partial<Record<Kind, string>> = { resistor: "Ω", capacitor: "F", inductor: "H" };
 
 export const ID_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
-export const NODE_RE = /^[A-Za-z0-9_]{1,32}$/;
+/** '__' is reserved for nodes inside parts (backend/parts.py) */
+export const NODE_RE = /^(?!.*__)[A-Za-z0-9_]{1,32}$/;
 
 export function emptyDoc(name = "untitled"): SchematicDoc {
   return { format: "circuitforge.schematic", version: 1, name, parts: [], wires: [],
@@ -72,17 +77,11 @@ export const snapPt = (p: Pt): Pt => ({ x: snap(p.x), y: snap(p.y) });
 export const key = (p: Pt) => `${p.x},${p.y}`;
 export const samePt = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
 
-/** Pin positions in part-local coordinates (before rotation).
+/** Pin positions in part-local coordinates (before rotation), in catalog pin order.
  * Sources are vertical: vsource pin0 = + (top); isource pin0 = n_plus (bottom),
  * so the drawn arrow (pointing up) is the direction current leaves the source. */
 export function localPins(kind: Kind): Pt[] {
-  switch (kind) {
-    case "vsource": return [{ x: 0, y: -40 }, { x: 0, y: 40 }];
-    case "isource": return [{ x: 0, y: 40 }, { x: 0, y: -40 }];
-    case "ground":
-    case "label": return [{ x: 0, y: 0 }];
-    default: return [{ x: -40, y: 0 }, { x: 40, y: 0 }];
-  }
+  return symbolGeom(kind).pins;
 }
 
 export function rotate(p: Pt, rot: Rot): Pt {
@@ -232,13 +231,15 @@ export function toCircuit(doc: SchematicDoc): { circuit: CircuitV1; issues: stri
   for (const part of doc.parts) {
     if (!isElectrical(part.kind)) continue;
     if (!ID_RE.test(part.id)) issues.push(`invalid component id "${part.id}"`);
-    const nodes = [conn.netOfPin.get(`${part.id}:0`)!, conn.netOfPin.get(`${part.id}:1`)!];
+    const nodes = localPins(part.kind).map((_, i) => conn.netOfPin.get(`${part.id}:${i}`)!);
     const base = { type: part.kind, id: part.id, nodes };
     switch (part.kind) {
       case "resistor": components.push({ ...base, resistance: part.value }); break;
       case "capacitor": components.push({ ...base, capacitance: part.value }); break;
       case "inductor": components.push({ ...base, inductance: part.value }); break;
-      default: components.push(part.pulse ? { ...base, pulse: part.pulse } : { ...base, dc: part.dc ?? 0 });
+      case "vsource": case "isource":
+        components.push(part.pulse ? { ...base, pulse: part.pulse } : { ...base, dc: part.dc ?? 0 }); break;
+      default: components.push({ ...base, params: { ...defaultParams(part.kind), ...part.params } });
     }
   }
   if (components.length === 0) issues.push("schematic has no electrical components");
@@ -264,6 +265,7 @@ export function newPart(doc: SchematicDoc, kind: Kind, at: Pt): Part {
   if (kind === "vsource") { p.dc = 5; p.pulse = null; }
   if (kind === "isource") { p.dc = 1e-3; p.pulse = null; }
   if (kind === "label") p.name = "out";
+  if (isCatalogKind(kind) && !isCore(kind)) p.params = defaultParams(kind);
   return p;
 }
 
@@ -311,6 +313,7 @@ export function formatEng(v: number | undefined, unit = ""): string {
 const isNum = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 const isPt = (p: unknown): p is Pt => !!p && isNum((p as Pt).x) && isNum((p as Pt).y);
 const KINDS: Kind[] = [...ELECTRICAL, "ground", "label"];
+const isPlainObject = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** Parse and validate a saved schematic. Throws with a readable message. */
 export function parseDoc(text: string): SchematicDoc {
@@ -324,6 +327,9 @@ export function parseDoc(text: string): SchematicDoc {
   for (const p of d.parts) {
     if (typeof p?.id !== "string" || !KINDS.includes(p.kind) || !isNum(p.x) || !isNum(p.y)
         || ![0, 90, 180, 270].includes(p.rot)) throw new Error(`invalid part ${JSON.stringify(p)?.slice(0, 80)}`);
+    if (p.params !== undefined && (!isPlainObject(p.params)
+        || !Object.values(p.params).every((v) => typeof v === "string" || isNum(v))))
+      throw new Error(`invalid parameters on part ${p.id}`);
     if (ids.has(p.id.toLowerCase())) throw new Error(`duplicate part id ${p.id}`);
     ids.add(p.id.toLowerCase());
   }

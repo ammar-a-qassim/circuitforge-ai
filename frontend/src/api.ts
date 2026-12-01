@@ -1,7 +1,8 @@
 // Backend client. In dev, Vite proxies /api -> http://127.0.0.1:8000 (vite.config.ts).
 import type { CircuitV1 } from "./model";
 
-const BASE = "/api";
+// Relative, so the editor also works when hosted under a sub-path (e.g. /circuitforge/).
+const BASE = "api";
 
 export interface ErcIssue { severity: "error" | "warning"; code: string; message: string; refs: string[] }
 export interface SimJob {
