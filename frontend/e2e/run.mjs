@@ -27,10 +27,21 @@ await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "networkidle0" });
 step("page loaded");
 
-await page.select("header select", "rlc");
+const stage = (name) => clickButton(new RegExp("^\\d" + name));
+// the dev server may reload once on first visit (dependency pre-bundling), which autosaves again: retry
+for (let i = 0; i < 3 && !(await page.$(".start .tile")); i++) {
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: "networkidle0" });
+  await page.waitForSelector(".start .tile", { timeout: 5000 }).catch(() => {});
+}
+await page.waitForSelector(".start .tile", { timeout: 1000 });
+step("first visit: start screen offers templates");
+await clickButton(/RLC ringing/);
+await stage("Check");
 await waitText(".panel h3", /ERC\s*clean/);
-step("RLC example loaded, live ERC clean");
+step("RLC template loaded, live ERC clean");
 
+await stage("Simulate");
 await clickButton(/^Run transient/);
 await page.waitForSelector(".meas tbody tr", { timeout: 20000 });
 const meas = await page.$$eval(".meas tbody tr", (rows) => rows.map((r) => r.innerText.replace(/\s+/g, " ")));
@@ -49,6 +60,7 @@ await page.keyboard.down("Shift"); await page.mouse.click(scr.x + 150, scr.y + 1
 await waitText(".scope .small", /Δt = 400µs/);
 step("cursors A/B placed, Δt = 400µs");
 
+await stage("Draft");
 await clickButton(/^Create project$/);
 await page.waitForSelector(".versions li");
 step("project created, v1 saved: " + (await text(".versions li")).replace(/\s+/g, " ").slice(0, 80));
@@ -73,6 +85,7 @@ await page.waitForSelector(".versions li");
 step("after reload: project link + autosave restored");
 
 // break a wire -> ERC error highlighted on part L1
+await stage("Check");
 const cv = await (await page.$("svg.canvas")).boundingBox();
 await page.mouse.click(cv.x + 460, cv.y + 260);  // wire w3 (L1 -> C1)
 await page.keyboard.press("Delete");
@@ -90,7 +103,10 @@ await waitText(".panel h3", /ERC\s*clean/);
 step("undo -> ERC clean again");
 
 // ---- breadboard view (weeks 9-10): example layout matches; faults are caught live
-await page.select("header select", "rc");
+await clickButton(/^File$/);
+await clickButton(/^New from template/);
+await clickButton(/RC low-pass step/);
+await stage("Check");
 await clickButton(/^Breadboard/);
 await waitText(".bb-panel h3", /matches schematic/);
 step("RC example: breadboard matches schematic");

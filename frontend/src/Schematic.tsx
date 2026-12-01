@@ -110,7 +110,7 @@ export function Schematic(p: Props) {
           <circle cx={0} cy={0} r={1} className="grid-dot" />
         </pattern>
       </defs>
-      <rect width={W} height={H} fill="url(#grid)" />
+      <rect width={W} height={H} fill="url(#grid)" className="grid-bg" />
 
       {p.doc.wires.map((w) => {
         const sel = p.selection?.type === "wire" && p.selection.id === w.id;
